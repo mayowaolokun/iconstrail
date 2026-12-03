@@ -1,0 +1,9 @@
+# Python cache files, created automatically when code runs
+__pycache__/
+*.pyc
+
+# Secrets such as passwords and API keys: never upload
+.env
+
+# Editor settings that only apply to your laptop
+.vscode/
