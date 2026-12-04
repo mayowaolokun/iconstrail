@@ -1,19 +1,21 @@
-# Community Learning Platform
+# IconsTrail
 
 ![Status](https://img.shields.io/badge/status-in%20development-orange)
 ![License](https://img.shields.io/badge/license-MIT-blue)
 ![Python](https://img.shields.io/badge/python-3.12-blue)
 ![FastAPI](https://img.shields.io/badge/built%20with-FastAPI-009688)
 
-**An open source platform that helps community learning groups run their programmes, track learner progress and prove their impact to funders.**
+**Every learner is an icon. Track their journey, prove your impact.**
 
-Code clubs, coding dojos, meetups, bootcamps, library programmes and volunteer academies change lives every week, but most still track attendance on paper and build funder reports by hand. Community Learning Platform gives them one simple place to manage learners, record progress and show the difference they make.
+IconsTrail is an open source platform that helps community learning groups run their programmes, track learner progress and show funders the difference they make.
+
+Code clubs, coding dojos, meetups, bootcamps, library programmes and volunteer academies change lives every week, but most still track attendance on paper and build funder reports by hand. IconsTrail gives them one simple place to manage learners, record progress and prove their impact.
 
 ---
 
 ## Table of contents
 
-- [Why this exists](#why-this-exists)
+- [Why IconsTrail exists](#why-iconstrail-exists)
 - [Who it is for](#who-it-is-for)
 - [What you gain](#what-you-gain)
 - [How it works](#how-it-works)
@@ -27,7 +29,7 @@ Code clubs, coding dojos, meetups, bootcamps, library programmes and volunteer a
 
 ---
 
-## Why this exists
+## Why IconsTrail exists
 
 Community learning groups are asked the same questions again and again by funders, libraries and partners:
 
@@ -38,7 +40,7 @@ Community learning groups are asked the same questions again and again by funder
 
 Answering these usually means spreadsheets, paper registers and hours of manual work. Many groups simply cannot show the impact they are having, which makes funding harder to win and keep.
 
-This project aims to make that evidence automatic, so organisers can spend their time teaching rather than counting.
+IconsTrail makes that evidence automatic, so organisers can spend their time teaching rather than counting.
 
 ## Who it is for
 
@@ -49,7 +51,7 @@ This project aims to make that evidence automatic, so organisers can spend their
 | Community meetups | Tech meetups, study groups, learning circles |
 | Charities and volunteer groups | Youth programmes, community colleges, outreach projects |
 
-If you run regular learning sessions and need to know who attends, how they progress and what impact you have, this platform is for you.
+If you run regular learning sessions and need to know who attends, how they progress and what impact you have, IconsTrail is for you.
 
 ## What you gain
 
@@ -67,7 +69,7 @@ If you run regular learning sessions and need to know who attends, how they prog
 
 ### For learners
 
-- **See your own progress** through each learning track.
+- **See your own trail** of progress through each learning track.
 - **Earn recognition** when you complete a track.
 - **No account needed** for younger learners. Facilitators manage everything safely.
 
@@ -88,7 +90,7 @@ Every organisation's data is fully separated. Groups share the platform but neve
 
 ## Modules
 
-The platform is modular. Every organisation gets the core, then switches on the modules it needs.
+IconsTrail is modular. Every organisation gets the core, then switches on the modules it needs.
 
 | Module | What it does | Status |
 | --- | --- | --- |
@@ -150,7 +152,7 @@ Many learners on community programmes are children, so privacy is built in from 
 - **Organisations own their data:** each organisation controls, exports and can delete its own records.
 - **Anonymised reporting:** funder reports never show individual learners.
 - **Secure by design:** encrypted connections, hashed passwords and strict access controls on every request.
-- **UK GDPR aware:** organisations act as data controllers, and the platform acts as data processor.
+- **UK GDPR aware:** organisations act as data controllers, and IconsTrail acts as data processor.
 
 ## Tech stack
 
@@ -178,8 +180,8 @@ Contributions, ideas and feedback are very welcome, especially from people who r
 
 ## License
 
-This project is licensed under the [MIT License](LICENSE).
+IconsTrail is licensed under the [MIT License](LICENSE).
 
 ## Author
 
-Built by **Mayowa Samuel Olokun**, data scientist and founder of a community code club in South Yorkshire, UK.
+Built by **Mayowa Samuel Olokun** of Iconslink Technologies, a data scientist and founder of a community code club in South Yorkshire, UK.
