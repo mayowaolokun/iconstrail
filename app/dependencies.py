@@ -20,3 +20,13 @@ def get_current_user(request: Request, db: Session = Depends(get_db)) -> User:
         )
 
     return user
+
+
+
+def require_editor(user: User = Depends(get_current_user)) -> User:
+    if user.role not in ("admin", "facilitator"):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="You do not have permission to do this",
+        )
+    return user
