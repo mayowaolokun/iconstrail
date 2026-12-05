@@ -106,9 +106,31 @@ class LearningSession(Base):
     title: Mapped[str] = mapped_column(String(200))
     starts_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     location: Mapped[str | None] = mapped_column(String(200))
+    check_in_token: Mapped[str | None] = mapped_column(String(64), unique=True)
+    check_in_expires_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True)
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
 
     organisation: Mapped["Organisation"] = relationship(back_populates="sessions")
     track: Mapped["Track | None"] = relationship()
+    attendances: Mapped[list["Attendance"]] = relationship(back_populates="session")
+
+
+class Attendance(Base):
+    __tablename__ = "attendances"
+    __table_args__ = (UniqueConstraint("session_id", "learner_id"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    session_id: Mapped[int] = mapped_column(ForeignKey("sessions.id"), index=True)
+    learner_id: Mapped[int] = mapped_column(ForeignKey("learners.id"), index=True)
+    status: Mapped[str] = mapped_column(String(20), default="present")
+    method: Mapped[str] = mapped_column(String(20), default="qr")
+    checked_in_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+
+    session: Mapped["LearningSession"] = relationship(back_populates="attendances")
+    learner: Mapped["Learner"] = relationship()

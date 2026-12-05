@@ -120,3 +120,49 @@ class SessionOut(BaseModel):
     location: str | None
     track_id: int | None
     created_at: datetime
+
+    
+
+AttendanceStatus = Literal["present", "late", "absent"]
+
+
+class CheckInOpenOut(BaseModel):
+    check_in_url: str
+    expires_at: datetime
+
+
+class AttendanceMark(BaseModel):
+    learner_id: int
+    status: AttendanceStatus = "present"
+
+
+class AttendanceOut(BaseModel):
+    id: int
+    learner_id: int
+    learner_name: str
+    status: str
+    method: str
+    checked_in_at: datetime
+
+    
+
+class CheckInLearner(BaseModel):
+    id: int
+    display_name: str
+    checked_in: bool
+
+
+class CheckInPage(BaseModel):
+    session_title: str
+    starts_at: datetime
+    learners: list[CheckInLearner]
+
+
+class CheckInRequest(BaseModel):
+    learner_id: int
+
+
+class CheckInResult(BaseModel):
+    learner_name: str
+    status: str
+    already_checked_in: bool

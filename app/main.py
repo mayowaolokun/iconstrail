@@ -5,7 +5,7 @@ from starlette.middleware.sessions import SessionMiddleware
 
 from app.config import settings
 from app.database import get_db
-from app.routers import auth, learners, sessions, tracks
+from app.routers import auth, checkin, learners, sessions, tracks
 
 app = FastAPI(title="IconsTrail")
 
@@ -20,6 +20,7 @@ app.include_router(auth.router)
 app.include_router(tracks.router)
 app.include_router(learners.router)
 app.include_router(sessions.router)
+app.include_router(checkin.router)
 
 
 @app.get("/")

@@ -1,14 +1,28 @@
+import secrets
+from datetime import datetime, timedelta, timezone
+
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.config import settings
 from app.database import get_db
 from app.dependencies import get_current_user, require_editor
-from app.models import LearningSession, User
+from app.models import Attendance, LearningSession, User
+from app.routers.learners import get_org_learner
 from app.routers.tracks import get_org_track
-from app.schemas import SessionCreate, SessionOut, SessionUpdate
+from app.schemas import (
+    AttendanceMark,
+    AttendanceOut,
+    CheckInOpenOut,
+    SessionCreate,
+    SessionOut,
+    SessionUpdate,
+)
 
 router = APIRouter(prefix="/sessions", tags=["sessions"])
+
+CHECK_IN_HOURS = 3
 
 
 def get_org_session(
@@ -25,6 +39,17 @@ def get_org_session(
             status_code=status.HTTP_404_NOT_FOUND, detail="Session not found"
         )
     return learning_session
+
+
+def attendance_out(attendance: Attendance) -> AttendanceOut:
+    return AttendanceOut(
+        id=attendance.id,
+        learner_id=attendance.learner_id,
+        learner_name=attendance.learner.display_name,
+        status=attendance.status,
+        method=attendance.method,
+        checked_in_at=attendance.checked_in_at,
+    )
 
 
 @router.get("", response_model=list[SessionOut])
@@ -86,3 +111,79 @@ def update_session(
     db.commit()
     db.refresh(learning_session)
     return learning_session
+
+
+@router.post("/{session_id}/check-in/open", response_model=CheckInOpenOut)
+def open_check_in(
+    session_id: int,
+    user: User = Depends(require_editor),
+    db: Session = Depends(get_db),
+):
+    learning_session = get_org_session(db, session_id, user.organisation_id)
+    learning_session.check_in_token = secrets.token_urlsafe(24)
+    learning_session.check_in_expires_at = datetime.now(timezone.utc) + timedelta(
+        hours=CHECK_IN_HOURS
+    )
+    db.commit()
+
+    return CheckInOpenOut(
+        check_in_url=f"{settings.base_url}/check-in/{learning_session.check_in_token}",
+        expires_at=learning_session.check_in_expires_at,
+    )
+
+
+@router.post(
+    "/{session_id}/check-in/close", status_code=status.HTTP_204_NO_CONTENT
+)
+def close_check_in(
+    session_id: int,
+    user: User = Depends(require_editor),
+    db: Session = Depends(get_db),
+):
+    learning_session = get_org_session(db, session_id, user.organisation_id)
+    learning_session.check_in_token = None
+    learning_session.check_in_expires_at = None
+    db.commit()
+
+
+@router.get("/{session_id}/attendance", response_model=list[AttendanceOut])
+def list_attendance(
+    session_id: int,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    learning_session = get_org_session(db, session_id, user.organisation_id)
+    return [attendance_out(a) for a in learning_session.attendances]
+
+
+@router.post("/{session_id}/attendance", response_model=AttendanceOut)
+def mark_attendance(
+    session_id: int,
+    data: AttendanceMark,
+    user: User = Depends(require_editor),
+    db: Session = Depends(get_db),
+):
+    learning_session = get_org_session(db, session_id, user.organisation_id)
+    learner = get_org_learner(db, data.learner_id, user.organisation_id)
+
+    attendance = db.scalar(
+        select(Attendance).where(
+            Attendance.session_id == learning_session.id,
+            Attendance.learner_id == learner.id,
+        )
+    )
+    if attendance is None:
+        attendance = Attendance(
+            session_id=learning_session.id,
+            learner_id=learner.id,
+            status=data.status,
+            method="facilitator",
+        )
+        db.add(attendance)
+    else:
+        attendance.status = data.status
+        attendance.method = "facilitator"
+
+    db.commit()
+    db.refresh(attendance)
+    return attendance_out(attendance)
