@@ -116,7 +116,7 @@ IconsTrail is modular. Every organisation gets the core, then switches on the mo
 Development happens in phases. Each phase begins once real organisations are using the one before it, so every feature is shaped by genuine needs.
 
 ### Phase 1: Core
-- [ ] Project setup and architecture
+- [x] Project setup and architecture
 - [ ] Organisation sign-up and user roles
 - [ ] Multi-organisation data separation
 - [ ] Learning tracks, learners and sessions
@@ -184,4 +184,4 @@ IconsTrail is licensed under the [MIT License](LICENSE).
 
 ## Author
 
-Built by **Mayowa Samuel Olokun** of Iconslink Technologies, a data scientist and founder of a community code club in South Yorkshire, UK.
+Built by **Mayowa Samuel Olokun** of Iconslink Technologies, a Machine Learning and AI Engineer and founder of a community code club in South Yorkshire, UK.

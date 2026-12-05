@@ -3,8 +3,22 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.database import get_db
+from app.routers import auth
+
+from starlette.middleware.sessions import SessionMiddleware
+
+from app.config import settings
 
 app = FastAPI(title="IconsTrail")
+
+app.add_middleware(
+    SessionMiddleware,
+    secret_key=settings.secret_key,
+    same_site="lax",
+    https_only=settings.session_https_only,
+)
+
+app.include_router(auth.router)
 
 
 @app.get("/")
