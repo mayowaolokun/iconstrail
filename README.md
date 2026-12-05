@@ -118,8 +118,8 @@ Development happens in phases. Each phase begins once real organisations are usi
 ### Phase 1: Core
 - [x] Project setup and architecture
 - [ ] Organisation sign-up and user roles
-- [ ] Multi-organisation data separation
-- [ ] Learning tracks, learners and sessions
+- [x] Multi-organisation data separation
+- [x] Learning tracks, learners and sessions
 - [ ] QR check-in and attendance
 - [ ] Progress milestones
 - [ ] Impact dashboard

@@ -1,7 +1,8 @@
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from pydantic import AwareDatetime, BaseModel, ConfigDict, EmailStr, Field
+
 
 class SignupRequest(BaseModel):
     organisation_name: str = Field(min_length=2, max_length=200)
@@ -37,8 +38,6 @@ class SignupResponse(BaseModel):
     user: UserOut
 
 
-    
-
 class TrackCreate(BaseModel):
     name: str = Field(min_length=2, max_length=100)
     description: str | None = Field(default=None, max_length=2000)
@@ -59,7 +58,6 @@ class TrackOut(BaseModel):
     is_active: bool
     created_at: datetime
 
-    
 
 AgeBand = Literal["under-8", "8-11", "12-15", "16-18", "adult"]
 
@@ -97,3 +95,28 @@ class EnrolmentOut(BaseModel):
     track_id: int
     status: str
     enrolled_at: datetime
+
+
+class SessionCreate(BaseModel):
+    title: str = Field(min_length=2, max_length=200)
+    starts_at: AwareDatetime
+    location: str | None = Field(default=None, max_length=200)
+    track_id: int | None = None
+
+
+class SessionUpdate(BaseModel):
+    title: str | None = Field(default=None, min_length=2, max_length=200)
+    starts_at: AwareDatetime | None = None
+    location: str | None = Field(default=None, max_length=200)
+    track_id: int | None = None
+
+
+class SessionOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    title: str
+    starts_at: datetime
+    location: str | None
+    track_id: int | None
+    created_at: datetime

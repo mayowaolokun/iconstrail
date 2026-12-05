@@ -1,13 +1,11 @@
 from fastapi import Depends, FastAPI
 from sqlalchemy import text
 from sqlalchemy.orm import Session
-
-from app.database import get_db
-from app.routers import auth, learners, tracks
-
 from starlette.middleware.sessions import SessionMiddleware
 
 from app.config import settings
+from app.database import get_db
+from app.routers import auth, learners, sessions, tracks
 
 app = FastAPI(title="IconsTrail")
 
@@ -21,6 +19,7 @@ app.add_middleware(
 app.include_router(auth.router)
 app.include_router(tracks.router)
 app.include_router(learners.router)
+app.include_router(sessions.router)
 
 
 @app.get("/")
