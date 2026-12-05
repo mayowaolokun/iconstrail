@@ -1,5 +1,11 @@
 import secrets
+import io
+import qrcode
+import qrcode.image.svg
+
+
 from datetime import datetime, timedelta, timezone
+from fastapi import Response
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
@@ -187,3 +193,31 @@ def mark_attendance(
     db.commit()
     db.refresh(attendance)
     return attendance_out(attendance)
+
+
+
+@router.get("/{session_id}/check-in/qr")
+def check_in_qr(
+    session_id: int,
+    user: User = Depends(require_editor),
+    db: Session = Depends(get_db),
+):
+    learning_session = get_org_session(db, session_id, user.organisation_id)
+
+    if (
+        learning_session.check_in_token is None
+        or learning_session.check_in_expires_at is None
+        or learning_session.check_in_expires_at < datetime.now(timezone.utc)
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Check-in is not open for this session",
+        )
+
+    url = f"{settings.base_url}/check-in/{learning_session.check_in_token}"
+    image = qrcode.make(url, image_factory=qrcode.image.svg.SvgPathImage)
+
+    buffer = io.BytesIO()
+    image.save(buffer)
+    return Response(content=buffer.getvalue(), media_type="image/svg+xml")
+
