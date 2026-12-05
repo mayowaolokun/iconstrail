@@ -1,4 +1,5 @@
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
@@ -57,3 +58,42 @@ class TrackOut(BaseModel):
     description: str | None
     is_active: bool
     created_at: datetime
+
+    
+
+AgeBand = Literal["under-8", "8-11", "12-15", "16-18", "adult"]
+
+
+class LearnerCreate(BaseModel):
+    display_name: str = Field(min_length=1, max_length=100)
+    age_band: AgeBand | None = None
+
+
+class LearnerUpdate(BaseModel):
+    display_name: str | None = Field(default=None, min_length=1, max_length=100)
+    age_band: AgeBand | None = None
+    is_active: bool | None = None
+
+
+class LearnerOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    display_name: str
+    age_band: str | None
+    is_active: bool
+    joined_at: datetime
+
+
+class EnrolmentCreate(BaseModel):
+    track_id: int
+
+
+class EnrolmentOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    learner_id: int
+    track_id: int
+    status: str
+    enrolled_at: datetime
