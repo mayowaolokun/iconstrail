@@ -5,12 +5,10 @@ from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 from starlette.middleware.sessions import SessionMiddleware
-from fastapi import Request
-from app.templating import templates
 
 from app.config import settings
 from app.database import get_db
-from app.routers import auth, checkin, dashboard, learners, sessions, tracks
+from app.routers import auth, checkin, dashboard, learners, pages, sessions, tracks
 
 BASE_DIR = Path(__file__).resolve().parent
 
@@ -26,17 +24,16 @@ app.add_middleware(
     https_only=settings.session_https_only,
 )
 
+# Web pages (home, sign up, sign in, signed-in area)
+app.include_router(pages.router)
+
+# JSON API
 app.include_router(auth.router)
 app.include_router(tracks.router)
 app.include_router(learners.router)
 app.include_router(sessions.router)
 app.include_router(checkin.router)
 app.include_router(dashboard.router)
-
-
-@app.get("/", include_in_schema=False)
-def home(request: Request):
-    return templates.TemplateResponse(request, "home.html")
 
 
 @app.get("/health")

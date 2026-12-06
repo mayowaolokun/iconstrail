@@ -18,10 +18,23 @@
   <a class="skip-link" href="#main">Skip to main content</a>
 
   <header class="site-header">
-    <a href="/" class="brand" aria-label="IconsTrail home">
+    <a href="{{ '/app' if user else '/' }}" class="brand" aria-label="IconsTrail home">
       <img src="{{ url_for('static', path='brand/iconstrail-logo.svg') }}" alt="" width="173" height="48">
     </a>
-    {% block nav %}{% endblock %}
+
+    {% block nav %}
+    <nav aria-label="Account" class="account-nav">
+      {% if user %}
+        <span class="account-name">{{ user.full_name }}</span>
+        <form method="post" action="/logout">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token(request) }}">
+          <button class="btn btn-ghost" type="submit">Sign out</button>
+        </form>
+      {% else %}
+        <a class="btn btn-ghost" href="/login">Sign in</a>
+      {% endif %}
+    </nav>
+    {% endblock %}
   </header>
 
   <main id="main" tabindex="-1">

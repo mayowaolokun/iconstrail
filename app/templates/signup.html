@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% from "_macros.html" import field, error_summary %}
+{% set field_errors = dict(errors) %}
+
+{% block title %}Create your organisation{% endblock %}
+
+{% block content %}
+<div class="auth-card">
+  <h1>Create your organisation</h1>
+  <p class="lead">You'll be the admin. You can invite your staff once you're set up.</p>
+
+  {{ error_summary(errors) }}
+
+  <form method="post" action="/signup" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token(request) }}">
+    {{ field("organisation_name", "Organisation name", values, field_errors, autocomplete="organization", hint="For example, Goldthorpe Code Club") }}
+    {{ field("full_name", "Your full name", values, field_errors, autocomplete="name") }}
+    {{ field("email", "Email address", values, field_errors, type="email", autocomplete="email") }}
+    {{ field("password", "Create a password", values, field_errors, type="password", autocomplete="new-password", hint="Use at least 8 characters") }}
+    {{ field("confirm_password", "Confirm password", values, field_errors, type="password", autocomplete="new-password") }}
+    <button class="btn btn-primary btn-block" type="submit">Create organisation</button>
+  </form>
+
+  <p class="auth-switch">Already have an account? <a href="/login">Sign in</a></p>
+</div>
+{% endblock %}

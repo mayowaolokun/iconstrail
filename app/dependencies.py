@@ -30,3 +30,15 @@ def require_editor(user: User = Depends(get_current_user)) -> User:
             detail="You do not have permission to do this",
         )
     return user
+
+def get_optional_user(request: Request, db: Session = Depends(get_db)) -> User | None:
+    user_id = request.session.get("user_id")
+    if user_id is None:
+        return None
+
+    user = db.get(User, user_id)
+    if user is None or not user.is_active:
+        request.session.clear()
+        return None
+
+    return user

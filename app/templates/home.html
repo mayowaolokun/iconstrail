@@ -1,8 +1,72 @@
 {% extends "base.html" %}
 
-{% block title %}Welcome{% endblock %}
+{% block title %}Every learner is an icon{% endblock %}
 
 {% block content %}
-  <h1>Welcome to IconsTrail</h1>
-  <p>Track attendance, celebrate progress and show your impact.</p>
+<section class="hero" aria-labelledby="hero-title">
+  <div class="hero-text">
+    <p class="eyebrow">For community learning groups</p>
+    <h1 id="hero-title">Every learner is an icon. Every session builds their trail.</h1>
+    <p class="lead">IconsTrail helps code clubs, youth groups and community classes take attendance in seconds, celebrate each learner's progress and show funders real impact.</p>
+    <div class="cta">
+      {% if user %}
+        <a class="btn btn-primary" href="/app">Go to your workspace</a>
+      {% else %}
+        <a class="btn btn-primary" href="/signup">Create your organisation</a>
+        <a class="btn btn-ghost" href="/login">Sign in</a>
+      {% endif %}
+    </div>
+    <p class="small">Free and open source. Your data stays separate from every other group.</p>
+  </div>
+  <div class="hero-art" aria-hidden="true">
+    <div class="hero-glow"></div>
+    <img src="{{ url_for('static', path='brand/iconstrail-mark.svg') }}" alt="" width="320" height="320">
+  </div>
+</section>
+
+<section class="steps" aria-labelledby="how-title">
+  <h2 id="how-title">How it works</h2>
+  <ol class="trail">
+    <li><span class="dot d1"></span><h3>Set up your group</h3><p>Add your tracks, learners and staff in minutes.</p></li>
+    <li><span class="dot d2"></span><h3>Check in with a QR code</h3><p>Learners scan at the door. No paper registers.</p></li>
+    <li><span class="dot d3"></span><h3>Share your impact</h3><p>Monthly charts and funder reports, ready to print.</p></li>
+  </ol>
+</section>
+
+<section aria-labelledby="features-title">
+  <h2 id="features-title">Everything your group needs</h2>
+  <ul class="features">
+    <li>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM18 18h3v3h-3z"/></svg>
+      <h3>QR attendance</h3><p>Open a session and learners check themselves in from any phone.</p>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/></svg>
+      <h3>Progress milestones</h3><p>Set milestones for each track and mark them off as learners grow.</p>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h16"/><path d="M7 16V11M12 16V6M17 16v-3"/></svg>
+      <h3>Impact dashboard</h3><p>See attendance and progress month by month for any date range.</p>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4M10 12h5M10 16h5"/></svg>
+      <h3>Funder reports</h3><p>Download a branded PDF report with charts in one click.</p>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg>
+      <h3>Safe and private</h3><p>Each organisation's data is kept apart, with staff roles and permissions.</p>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="2"/><path d="M5 9h14M12 9v12M8 21l4-6 4 6"/></svg>
+      <h3>Accessible for all</h3><p>Built to WCAG 2.2 AA so staff, parents and learners can all use it.</p>
+    </li>
+  </ul>
+</section>
+
+{% if not user %}
+<section class="cta-band" aria-labelledby="start-title">
+  <h2 id="start-title">Ready to start your trail?</h2>
+  <a class="btn btn-light" href="/signup">Create your organisation</a>
+</section>
+{% endif %}
 {% endblock %}

@@ -1,0 +1,27 @@
+{% macro field(name, label, values, errors, type="text", autocomplete=None, hint=None) %}
+{% set error = errors.get(name) %}
+<div class="field{% if error %} field-has-error{% endif %}">
+  <label for="{{ name }}">{{ label }}</label>
+  {% if hint %}<p class="hint" id="{{ name }}-hint">{{ hint }}</p>{% endif %}
+  {% if error %}<p class="field-error" id="{{ name }}-error"><span class="visually-hidden">Error: </span>{{ error }}</p>{% endif %}
+  <input id="{{ name }}" name="{{ name }}" type="{{ type }}"
+    {% if type != "password" %}value="{{ values.get(name, '') }}"{% endif %}
+    {% if autocomplete %}autocomplete="{{ autocomplete }}"{% endif %}
+    {% if error %}aria-invalid="true"{% endif %}
+    {% if hint or error %}aria-describedby="{% if hint %}{{ name }}-hint {% endif %}{% if error %}{{ name }}-error{% endif %}"{% endif %}
+    required>
+</div>
+{% endmacro %}
+
+{% macro error_summary(errors) %}
+{% if errors %}
+<div class="error-summary" role="alert">
+  <h2>There is a problem</h2>
+  <ul>
+    {% for field, message in errors %}
+    <li><a href="#{{ field }}">{{ message }}</a></li>
+    {% endfor %}
+  </ul>
+</div>
+{% endif %}
+{% endmacro %}

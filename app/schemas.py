@@ -8,7 +8,7 @@ class SignupRequest(BaseModel):
     organisation_name: str = Field(min_length=2, max_length=200)
     full_name: str = Field(min_length=2, max_length=200)
     email: EmailStr
-    password: str = Field(min_length=12, max_length=128)
+    password: str = Field(min_length=8, max_length=128)
 
 
 class LoginRequest(BaseModel):
