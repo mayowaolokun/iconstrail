@@ -1,13 +1,23 @@
+from pathlib import Path
+
 from fastapi import Depends, FastAPI
+from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 from starlette.middleware.sessions import SessionMiddleware
+from fastapi import Request
+from app.templating import templates
 
 from app.config import settings
 from app.database import get_db
 from app.routers import auth, checkin, dashboard, learners, sessions, tracks
 
+BASE_DIR = Path(__file__).resolve().parent
+
 app = FastAPI(title="IconsTrail")
+
+# Serve logos, icons, CSS and other files from app/static
+app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
 
 app.add_middleware(
     SessionMiddleware,
@@ -24,9 +34,9 @@ app.include_router(checkin.router)
 app.include_router(dashboard.router)
 
 
-@app.get("/")
-def home():
-    return {"message": "Welcome to IconsTrail"}
+@app.get("/", include_in_schema=False)
+def home(request: Request):
+    return templates.TemplateResponse(request, "home.html")
 
 
 @app.get("/health")

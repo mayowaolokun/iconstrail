@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}IconsTrail{% endblock %} · IconsTrail</title>
+  <meta name="description" content="IconsTrail: attendance, progress and impact for community learning groups.">
+  <meta name="theme-color" content="#12854F">
+
+  <link rel="icon" href="{{ url_for('static', path='brand/favicon.ico') }}" sizes="any">
+  <link rel="icon" href="{{ url_for('static', path='brand/iconstrail-favicon.svg') }}" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="{{ url_for('static', path='brand/apple-touch-icon.png') }}">
+
+  <link rel="stylesheet" href="{{ url_for('static', path='brand/brand.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', path='css/app.css') }}">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to main content</a>
+
+  <header class="site-header">
+    <a href="/" class="brand" aria-label="IconsTrail home">
+      <img src="{{ url_for('static', path='brand/iconstrail-logo.svg') }}" alt="" width="173" height="48">
+    </a>
+    {% block nav %}{% endblock %}
+  </header>
+
+  <main id="main" tabindex="-1">
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="site-footer">
+    <p>IconsTrail · open source community learning platform</p>
+  </footer>
+</body>
+</html>
