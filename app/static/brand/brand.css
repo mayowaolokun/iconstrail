@@ -1,0 +1,9 @@
+:root {
+  /* IconsTrail brand colours */
+  --it-jade: #12854F;        /* primary: 4.6:1 on white, safe for text and buttons */
+  --it-jade-light: #4CC38A;  /* accent on dark backgrounds */
+  --it-ink: #13212B;          /* body text */
+  --it-surface: #FFFFFF;
+  --it-surface-alt: #F5F6F7;
+  --it-dark: #0F1A14;        /* dark mode background */
+}
