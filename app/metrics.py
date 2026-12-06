@@ -1,8 +1,7 @@
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, time, timedelta, timezone
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
-
 
 from app.models import (
     Attendance,
@@ -14,8 +13,8 @@ from app.models import (
     Track,
 )
 
-
 ATTENDED = Attendance.status.in_(("present", "late"))
+MAX_RANGE_DAYS = 731
 
 
 def month_start(moment: datetime) -> datetime:
@@ -31,6 +30,27 @@ def growth_percent(current: int, previous: int) -> int | None:
     if previous == 0:
         return None
     return round((current - previous) / previous * 100)
+
+
+def resolve_period(
+    start_date: date | None, end_date: date | None, default_months: int
+) -> tuple[datetime, datetime]:
+    today = datetime.now(timezone.utc).date()
+    end_date = end_date or today
+    if start_date is None:
+        end_month = datetime(end_date.year, end_date.month, 1, tzinfo=timezone.utc)
+        start_date = add_months(end_month, -(default_months - 1)).date()
+
+    if start_date > end_date:
+        raise ValueError("The start date must be on or before the end date")
+
+    start = datetime.combine(start_date, time.min, tzinfo=timezone.utc)
+    end = datetime.combine(end_date + timedelta(days=1), time.min, tzinfo=timezone.utc)
+
+    if (end - start).days > MAX_RANGE_DAYS:
+        raise ValueError("The date range cannot be longer than two years")
+
+    return start, end
 
 
 def active_learners(
@@ -76,14 +96,15 @@ def new_learners(
 
 
 def repeat_attendance_percent(
-    db: Session, organisation_id: int, since: datetime
+    db: Session, organisation_id: int, start: datetime, end: datetime
 ) -> int | None:
     visits = (
         select(Attendance.learner_id, func.count().label("visits"))
         .join(LearningSession, Attendance.session_id == LearningSession.id)
         .where(
             LearningSession.organisation_id == organisation_id,
-            LearningSession.starts_at >= since,
+            LearningSession.starts_at >= start,
+            LearningSession.starts_at < end,
             ATTENDED,
         )
         .group_by(Attendance.learner_id)
@@ -97,6 +118,60 @@ def repeat_attendance_percent(
         or 0
     )
     return round(repeat / attended * 100) if attended else None
+
+
+def check_ins(db: Session, organisation_id: int, start: datetime, end: datetime) -> int:
+    return (
+        db.scalar(
+            select(func.count())
+            .select_from(Attendance)
+            .join(LearningSession, Attendance.session_id == LearningSession.id)
+            .where(
+                LearningSession.organisation_id == organisation_id,
+                LearningSession.starts_at >= start,
+                LearningSession.starts_at < end,
+                ATTENDED,
+            )
+        )
+        or 0
+    )
+
+
+def milestones_achieved(
+    db: Session, organisation_id: int, start: datetime, end: datetime
+) -> int:
+    return (
+        db.scalar(
+            select(func.count())
+            .select_from(MilestoneProgress)
+            .join(Milestone, MilestoneProgress.milestone_id == Milestone.id)
+            .join(Track, Milestone.track_id == Track.id)
+            .where(
+                Track.organisation_id == organisation_id,
+                MilestoneProgress.completed_at >= start,
+                MilestoneProgress.completed_at < end,
+            )
+        )
+        or 0
+    )
+
+
+def sessions_held(
+    db: Session, organisation_id: int, start: datetime, end: datetime
+) -> int:
+    now = datetime.now(timezone.utc)
+    return (
+        db.scalar(
+            select(func.count())
+            .select_from(LearningSession)
+            .where(
+                LearningSession.organisation_id == organisation_id,
+                LearningSession.starts_at >= start,
+                LearningSession.starts_at < min(end, now),
+            )
+        )
+        or 0
+    )
 
 
 def summary(db: Session, organisation_id: int) -> dict:
@@ -158,47 +233,45 @@ def summary(db: Session, organisation_id: int) -> dict:
             db, organisation_id, this_month, next_month
         ),
         "repeat_attendance_percent": repeat_attendance_percent(
-            db, organisation_id, now - timedelta(days=90)
+            db, organisation_id, now - timedelta(days=90), now + timedelta(days=1)
         ),
     }
 
 
-
-def check_ins(db: Session, organisation_id: int, start: datetime, end: datetime) -> int:
-    return (
-        db.scalar(
-            select(func.count())
-            .select_from(Attendance)
-            .join(LearningSession, Attendance.session_id == LearningSession.id)
-            .where(
-                LearningSession.organisation_id == organisation_id,
-                LearningSession.starts_at >= start,
-                LearningSession.starts_at < end,
-                ATTENDED,
-            )
-        )
-        or 0
-    )
-
-
-def monthly_trends(db: Session, organisation_id: int, months: int) -> list[dict]:
-    first_month = add_months(month_start(datetime.now(timezone.utc)), -(months - 1))
+def monthly_trends(
+    db: Session, organisation_id: int, start: datetime, end: datetime
+) -> list[dict]:
     points = []
-    for offset in range(months):
-        start = add_months(first_month, offset)
-        end = add_months(start, 1)
+    cursor = month_start(start)
+    while cursor < end:
+        next_month = add_months(cursor, 1)
+        bucket_start = max(cursor, start)
+        bucket_end = min(next_month, end)
         points.append(
             {
-                "month": start.strftime("%Y-%m"),
-                "active_learners": active_learners(db, organisation_id, start, end),
-                "new_learners": new_learners(db, organisation_id, start, end),
-                "check_ins": check_ins(db, organisation_id, start, end),
+                "month": cursor.strftime("%Y-%m"),
+                "active_learners": active_learners(
+                    db, organisation_id, bucket_start, bucket_end
+                ),
+                "new_learners": new_learners(
+                    db, organisation_id, bucket_start, bucket_end
+                ),
+                "check_ins": check_ins(db, organisation_id, bucket_start, bucket_end),
+                "milestones_achieved": milestones_achieved(
+                    db, organisation_id, bucket_start, bucket_end
+                ),
             }
         )
+        cursor = next_month
     return points
 
 
-def track_breakdown(db: Session, organisation_id: int) -> list[dict]:
+def track_breakdown(
+    db: Session,
+    organisation_id: int,
+    start: datetime | None = None,
+    end: datetime | None = None,
+) -> list[dict]:
     enrolled = dict(
         db.execute(
             select(Enrolment.track_id, func.count())
@@ -211,16 +284,21 @@ def track_breakdown(db: Session, organisation_id: int) -> list[dict]:
             .group_by(Enrolment.track_id)
         ).all()
     )
-    achieved = dict(
-        db.execute(
-            select(Milestone.track_id, func.count())
-            .select_from(MilestoneProgress)
-            .join(Milestone, MilestoneProgress.milestone_id == Milestone.id)
-            .join(Track, Milestone.track_id == Track.id)
-            .where(Track.organisation_id == organisation_id)
-            .group_by(Milestone.track_id)
-        ).all()
+
+    achieved_query = (
+        select(Milestone.track_id, func.count())
+        .select_from(MilestoneProgress)
+        .join(Milestone, MilestoneProgress.milestone_id == Milestone.id)
+        .join(Track, Milestone.track_id == Track.id)
+        .where(Track.organisation_id == organisation_id)
     )
+    if start is not None and end is not None:
+        achieved_query = achieved_query.where(
+            MilestoneProgress.completed_at >= start,
+            MilestoneProgress.completed_at < end,
+        )
+    achieved = dict(db.execute(achieved_query.group_by(Milestone.track_id)).all())
+
     tracks = db.scalars(
         select(Track)
         .where(Track.organisation_id == organisation_id)
@@ -238,3 +316,20 @@ def track_breakdown(db: Session, organisation_id: int) -> list[dict]:
         }
         for track in tracks
     ]
+
+
+def report_figures(
+    db: Session, organisation_id: int, start: datetime, end: datetime
+) -> dict:
+    return {
+        "period_start": start,
+        "period_end": end - timedelta(days=1),
+        "learners_reached": active_learners(db, organisation_id, start, end),
+        "new_learners": new_learners(db, organisation_id, start, end),
+        "sessions_held": sessions_held(db, organisation_id, start, end),
+        "check_ins": check_ins(db, organisation_id, start, end),
+        "milestones_achieved": milestones_achieved(db, organisation_id, start, end),
+        "repeat_attendance_percent": repeat_attendance_percent(
+            db, organisation_id, start, end
+        ),
+    }

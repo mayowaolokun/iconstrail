@@ -238,6 +238,7 @@ class MonthlyPoint(BaseModel):
     active_learners: int
     new_learners: int
     check_ins: int
+    milestones_achieved: int
 
 
 class TrackBreakdown(BaseModel):
