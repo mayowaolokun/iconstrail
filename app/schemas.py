@@ -166,3 +166,89 @@ class CheckInResult(BaseModel):
     learner_name: str
     status: str
     already_checked_in: bool
+
+    
+
+class MilestoneCreate(BaseModel):
+    title: str = Field(min_length=2, max_length=200)
+
+
+class MilestoneUpdate(BaseModel):
+    title: str | None = Field(default=None, min_length=2, max_length=200)
+    position: int | None = Field(default=None, ge=1)
+
+
+class MilestoneOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    track_id: int
+    title: str
+    position: int
+
+    
+
+class ProgressCreate(BaseModel):
+    milestone_id: int
+
+
+class ProgressOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    learner_id: int
+    milestone_id: int
+    completed_at: datetime
+
+
+class MilestoneStatus(BaseModel):
+    id: int
+    title: str
+    position: int
+    completed: bool
+    completed_at: datetime | None
+
+
+class TrackProgress(BaseModel):
+    track_id: int
+    track_name: str
+    completed: int
+    total: int
+    percent: int
+    milestones: list[MilestoneStatus]
+
+    
+
+class DashboardSummary(BaseModel):
+    total_learners: int
+    active_tracks: int
+    sessions_held: int
+    total_check_ins: int
+    milestones_achieved: int
+    active_learners_this_month: int
+    active_learners_last_month: int
+    growth_percent: int | None
+    new_learners_this_month: int
+    repeat_attendance_percent: int | None
+
+    
+
+class MonthlyPoint(BaseModel):
+    month: str
+    active_learners: int
+    new_learners: int
+    check_ins: int
+
+
+class TrackBreakdown(BaseModel):
+    track_id: int
+    track_name: str
+    is_active: bool
+    enrolled_learners: int
+    milestones: int
+    milestones_achieved: int
+
+
+class DashboardTrends(BaseModel):
+    months: list[MonthlyPoint]
+    tracks: list[TrackBreakdown]

@@ -3,5 +3,6 @@ sqlalchemy==2.1.10
 psycopg[binary]==3.3.9
 pydantic-settings==2.16.4
 alembic==1.20.1
-itsdangerous==2.2.0
-pwdlib==0.4.2
+pwdlib[argon2]==your-version
+itsdangerous==your-version
+qrcode==8.2

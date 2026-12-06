@@ -59,6 +59,9 @@ class Track(Base):
 
     organisation: Mapped["Organisation"] = relationship(back_populates="tracks")
     enrolments: Mapped[list["Enrolment"]] = relationship(back_populates="track")
+    milestones: Mapped[list["Milestone"]] = relationship(
+        back_populates="track", order_by="Milestone.position"
+    )
 
 
 class Learner(Base):
@@ -134,3 +137,34 @@ class Attendance(Base):
 
     session: Mapped["LearningSession"] = relationship(back_populates="attendances")
     learner: Mapped["Learner"] = relationship()
+
+
+class Milestone(Base):
+    __tablename__ = "milestones"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    track_id: Mapped[int] = mapped_column(ForeignKey("tracks.id"), index=True)
+    title: Mapped[str] = mapped_column(String(200))
+    position: Mapped[int] = mapped_column(default=1)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+
+    track: Mapped["Track"] = relationship(back_populates="milestones")
+
+
+class MilestoneProgress(Base):
+    __tablename__ = "milestone_progress"
+    __table_args__ = (UniqueConstraint("learner_id", "milestone_id"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    learner_id: Mapped[int] = mapped_column(ForeignKey("learners.id"), index=True)
+    milestone_id: Mapped[int] = mapped_column(
+        ForeignKey("milestones.id"), index=True
+    )
+    recorded_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    completed_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+
+    milestone: Mapped["Milestone"] = relationship()

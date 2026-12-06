@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.dependencies import get_current_user, require_editor
-from app.models import Enrolment, Learner, User
+from app.models import Enrolment, Learner, Milestone, MilestoneProgress, Track, User
 from app.routers.tracks import get_org_track
 from app.schemas import (
     EnrolmentCreate,
@@ -12,6 +12,10 @@ from app.schemas import (
     LearnerCreate,
     LearnerOut,
     LearnerUpdate,
+    MilestoneStatus,
+    ProgressCreate,
+    ProgressOut,
+    TrackProgress,
 )
 
 router = APIRouter(prefix="/learners", tags=["learners"])
@@ -29,6 +33,22 @@ def get_org_learner(db: Session, learner_id: int, organisation_id: int) -> Learn
             status_code=status.HTTP_404_NOT_FOUND, detail="Learner not found"
         )
     return learner
+
+
+def get_org_milestone(db: Session, milestone_id: int, organisation_id: int) -> Milestone:
+    milestone = db.scalar(
+        select(Milestone)
+        .join(Track)
+        .where(
+            Milestone.id == milestone_id,
+            Track.organisation_id == organisation_id,
+        )
+    )
+    if milestone is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Milestone not found"
+        )
+    return milestone
 
 
 @router.get("", response_model=list[LearnerOut])
@@ -120,3 +140,120 @@ def enrol_learner(
     db.commit()
     db.refresh(enrolment)
     return enrolment
+
+
+@router.get("/{learner_id}/progress", response_model=list[TrackProgress])
+def learner_progress(
+    learner_id: int,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    learner = get_org_learner(db, learner_id, user.organisation_id)
+
+    done = {
+        p.milestone_id: p.completed_at
+        for p in db.scalars(
+            select(MilestoneProgress).where(MilestoneProgress.learner_id == learner.id)
+        )
+    }
+
+    result = []
+    for enrolment in learner.enrolments:
+        track = enrolment.track
+        milestones = [
+            MilestoneStatus(
+                id=m.id,
+                title=m.title,
+                position=m.position,
+                completed=m.id in done,
+                completed_at=done.get(m.id),
+            )
+            for m in track.milestones
+        ]
+        completed = sum(1 for m in milestones if m.completed)
+        total = len(milestones)
+        result.append(
+            TrackProgress(
+                track_id=track.id,
+                track_name=track.name,
+                completed=completed,
+                total=total,
+                percent=round(completed / total * 100) if total else 0,
+                milestones=milestones,
+            )
+        )
+    return result
+
+
+@router.post(
+    "/{learner_id}/progress",
+    response_model=ProgressOut,
+    status_code=status.HTTP_201_CREATED,
+)
+def record_progress(
+    learner_id: int,
+    data: ProgressCreate,
+    user: User = Depends(require_editor),
+    db: Session = Depends(get_db),
+):
+    learner = get_org_learner(db, learner_id, user.organisation_id)
+    milestone = get_org_milestone(db, data.milestone_id, user.organisation_id)
+
+    enrolled = db.scalar(
+        select(Enrolment.id).where(
+            Enrolment.learner_id == learner.id,
+            Enrolment.track_id == milestone.track_id,
+        )
+    )
+    if not enrolled:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Learner is not enrolled on this milestone's track",
+        )
+
+    existing = db.scalar(
+        select(MilestoneProgress.id).where(
+            MilestoneProgress.learner_id == learner.id,
+            MilestoneProgress.milestone_id == milestone.id,
+        )
+    )
+    if existing:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="This milestone is already recorded for this learner",
+        )
+
+    progress = MilestoneProgress(
+        learner_id=learner.id,
+        milestone_id=milestone.id,
+        recorded_by_id=user.id,
+    )
+    db.add(progress)
+    db.commit()
+    db.refresh(progress)
+    return progress
+
+
+@router.delete(
+    "/{learner_id}/progress/{milestone_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+def remove_progress(
+    learner_id: int,
+    milestone_id: int,
+    user: User = Depends(require_editor),
+    db: Session = Depends(get_db),
+):
+    learner = get_org_learner(db, learner_id, user.organisation_id)
+    progress = db.scalar(
+        select(MilestoneProgress).where(
+            MilestoneProgress.learner_id == learner.id,
+            MilestoneProgress.milestone_id == milestone_id,
+        )
+    )
+    if progress is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Progress not found"
+        )
+    db.delete(progress)
+    db.commit()
