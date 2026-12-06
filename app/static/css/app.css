@@ -153,6 +153,7 @@ h2 { font-size: 1.75rem; margin: 0 0 1.5rem; }
   border: 2px solid #5A6872; border-radius: 0.5rem;
 }
 .field input:focus-visible { outline: 3px solid var(--it-jade); outline-offset: 1px; border-color: var(--it-ink); }
+.field input[readonly] { background: #EEF1F3; border-color: #C5CDD2; }
 .field-has-error { border-left: 4px solid #B3261E; padding-left: 0.75rem; }
 .field-has-error input { border-color: #B3261E; }
 .field-error { margin: 0 0 0.375rem; font-weight: 600; color: #B3261E; }
@@ -165,6 +166,7 @@ h2 { font-size: 1.75rem; margin: 0 0 1.5rem; }
 .error-summary a { color: #B3261E; font-weight: 600; }
 .btn-block { width: 100%; font-size: 1rem; cursor: pointer; }
 button.btn { font: inherit; font-weight: 600; cursor: pointer; }
+.forgot { margin: -0.5rem 0 1.25rem; }
 .auth-switch { text-align: center; margin: 1.25rem 0 0; }
 
 .account-nav { display: flex; align-items: center; gap: 0.75rem; }
@@ -194,6 +196,7 @@ fieldset.field legend { font-weight: 600; margin-bottom: 0.5rem; }
 .table th { font-size: 0.875rem; color: #3B4A55; }
 .plain-list { padding-left: 1.25rem; }
 
+/* ---------- Clickable cards ---------- */
 .card-title { font-size: 1.0625rem; margin: 0.75rem 0 0.25rem; }
 .card-title a { color: var(--it-ink); text-decoration: none; }
 .card-title a::after { content: ""; position: absolute; inset: 0; }

@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, Depends, Form, Request, status
+from fastapi import APIRouter, BackgroundTasks, Depends, Form, Request, status
 from fastapi.responses import RedirectResponse
 from pydantic import ValidationError
 from sqlalchemy import delete, select
@@ -11,6 +11,7 @@ from app.csrf import check_csrf
 from app.database import get_db
 from app.dependencies import get_optional_user
 from app.invites import hash_token, invite_expiry, is_expired, new_token
+from app.mailer import send_email
 from app.models import Invitation, Organisation, User
 from app.routers.auth import unique_slug
 from app.schemas import InviteCreate, SignupRequest
@@ -222,6 +223,7 @@ def staff_list(request: Request, user: User | None = Depends(get_optional_user),
 @router.post("/app/staff/invite")
 def staff_invite(
     request: Request,
+    background_tasks: BackgroundTasks,
     email: str = Form(""),
     role: str = Form("facilitator"),
     csrf_token: str = Form(""),
@@ -273,6 +275,18 @@ def staff_invite(
     db.commit()
 
     link = f"{settings.base_url.rstrip('/')}/invite/{token}"
+    background_tasks.add_task(
+        send_email,
+        email_lower,
+        f"You're invited to join {user.organisation.name} on IconsTrail",
+        f"Hello,\n\n"
+        f"{user.full_name} has invited you to join {user.organisation.name} on IconsTrail "
+        f"as {ROLE_NAMES[data.role]}.\n\n"
+        f"Use this link to set up your account. It works once and expires in 7 days:\n\n"
+        f"{link}\n\n"
+        f"IconsTrail",
+    )
+    # The link is also shown on screen as a backup, in case the email lands in spam
     return staff_page(request, db, user, invite_link=link)
 
 

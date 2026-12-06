@@ -8,7 +8,7 @@ from starlette.middleware.sessions import SessionMiddleware
 
 from app.config import settings
 from app.database import get_db
-from app.routers import auth, checkin, dashboard, learners, pages, sessions, tracks
+from app.routers import account, auth, checkin, dashboard, learners, pages, sessions, tracks
 
 BASE_DIR = Path(__file__).resolve().parent
 
@@ -34,6 +34,7 @@ app.include_router(learners.router)
 app.include_router(sessions.router)
 app.include_router(checkin.router)
 app.include_router(dashboard.router)
+app.include_router(account.router)
 
 
 @app.get("/health")

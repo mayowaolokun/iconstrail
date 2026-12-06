@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+
+{% block title %}Reset link not valid{% endblock %}
+
+{% block content %}
+<div class="auth-card">
+  <h1>This reset link is not valid</h1>
+  <p>It may have expired (links last 1 hour) or already been used.</p>
+  <p><a class="btn btn-primary" href="/forgot-password">Send a new link</a></p>
+</div>
+{% endblock %}
