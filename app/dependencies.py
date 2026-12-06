@@ -42,3 +42,11 @@ def get_optional_user(request: Request, db: Session = Depends(get_db)) -> User |
         return None
 
     return user
+
+def require_admin(user: User = Depends(get_current_user)) -> User:
+    if user.role != "admin":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only an admin can do this",
+        )
+    return user

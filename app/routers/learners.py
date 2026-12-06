@@ -3,7 +3,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.dependencies import get_current_user, require_editor
+from app.dependencies import get_current_user, require_admin, require_editor
 from app.models import Enrolment, Learner, Milestone, MilestoneProgress, Track, User
 from app.routers.tracks import get_org_track
 from app.schemas import (
@@ -51,15 +51,18 @@ def get_org_milestone(db: Session, milestone_id: int, organisation_id: int) -> M
     return milestone
 
 
+# ---------- Learners: everyone can view, staff and admins can add ----------
+
 @router.get("", response_model=list[LearnerOut])
 def list_learners(
-    user: User = Depends(get_current_user), db: Session = Depends(get_db)
+    include_archived: bool = False,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
 ):
-    return db.scalars(
-        select(Learner)
-        .where(Learner.organisation_id == user.organisation_id)
-        .order_by(Learner.display_name)
-    ).all()
+    query = select(Learner).where(Learner.organisation_id == user.organisation_id)
+    if not include_archived:
+        query = query.where(Learner.is_active.is_(True))
+    return db.scalars(query.order_by(Learner.display_name)).all()
 
 
 @router.post("", response_model=LearnerOut, status_code=status.HTTP_201_CREATED)
@@ -84,11 +87,13 @@ def get_learner(
     return get_org_learner(db, learner_id, user.organisation_id)
 
 
+# ---------- Learners: only admins can edit or remove ----------
+
 @router.patch("/{learner_id}", response_model=LearnerOut)
 def update_learner(
     learner_id: int,
     data: LearnerUpdate,
-    user: User = Depends(require_editor),
+    user: User = Depends(require_admin),
     db: Session = Depends(get_db),
 ):
     learner = get_org_learner(db, learner_id, user.organisation_id)
@@ -98,6 +103,20 @@ def update_learner(
     db.refresh(learner)
     return learner
 
+
+@router.delete("/{learner_id}", status_code=status.HTTP_204_NO_CONTENT)
+def archive_learner(
+    learner_id: int,
+    user: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    """Archive rather than delete, so attendance and progress history stay in reports."""
+    learner = get_org_learner(db, learner_id, user.organisation_id)
+    learner.is_active = False
+    db.commit()
+
+
+# ---------- Enrolments ----------
 
 @router.get("/{learner_id}/enrolments", response_model=list[EnrolmentOut])
 def list_enrolments(
@@ -141,6 +160,8 @@ def enrol_learner(
     db.refresh(enrolment)
     return enrolment
 
+
+# ---------- Progress ----------
 
 @router.get("/{learner_id}/progress", response_model=list[TrackProgress])
 def learner_progress(
