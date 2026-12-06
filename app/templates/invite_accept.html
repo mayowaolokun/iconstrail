@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% from "_macros.html" import field, error_summary %}
+{% set field_errors = dict(errors) %}
+
+{% block title %}Join {{ invitation.organisation.name }}{% endblock %}
+
+{% block content %}
+<div class="auth-card">
+  <h1>Join {{ invitation.organisation.name }}</h1>
+  <p class="lead">You've been invited as <strong>{{ role_name(invitation.role) }}</strong>. Set up your account to get started.</p>
+
+  {{ error_summary(errors) }}
+
+  <form method="post" action="/invite/{{ token }}" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token(request) }}">
+    <div class="field">
+      <label for="invite-email">Email address</label>
+      <input id="invite-email" type="email" value="{{ invitation.email }}" readonly autocomplete="username">
+    </div>
+    {{ field("full_name", "Your full name", values, field_errors, autocomplete="name") }}
+    {{ field("password", "Create a password", values, field_errors, type="password", autocomplete="new-password", hint="Use at least 8 characters") }}
+    {{ field("confirm_password", "Confirm password", values, field_errors, type="password", autocomplete="new-password") }}
+    <button class="btn btn-primary btn-block" type="submit">Join and sign in</button>
+  </form>
+</div>
+{% endblock %}

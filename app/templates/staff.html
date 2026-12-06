@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% from "_macros.html" import field, error_summary %}
+{% set field_errors = dict(errors) %}
+
+{% block title %}Staff{% endblock %}
+
+{% block content %}
+<p><a href="/app">← Back to home</a></p>
+<h1>Staff</h1>
+<p class="lead">Invite colleagues and choose what they can do.</p>
+
+{% if invite_link %}
+<div class="notice" role="status">
+  <h2>Invite created</h2>
+  <p>Send this link to your colleague. It works once and expires in 7 days.</p>
+  <div class="copy-row">
+    <label for="invite-link" class="visually-hidden">Invite link</label>
+    <input id="invite-link" type="text" value="{{ invite_link }}" readonly>
+    <button class="btn btn-primary" type="button" id="copy-btn">Copy link</button>
+  </div>
+  <p id="copy-status" class="small" aria-live="polite"></p>
+</div>
+{% endif %}
+
+<div class="panel">
+  <h2>Invite a colleague</h2>
+  {{ error_summary(errors) }}
+  <form method="post" action="/app/staff/invite" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token(request) }}">
+    {{ field("email", "Their email address", values, field_errors, type="email", autocomplete="off") }}
+    <fieldset class="field">
+      <legend>Role</legend>
+      <label class="radio"><input type="radio" name="role" value="facilitator" {% if values.get("role", "facilitator") == "facilitator" %}checked{% endif %}> <span><strong>Staff</strong>: add learners, take attendance, record progress</span></label>
+      <label class="radio"><input type="radio" name="role" value="admin" {% if values.get("role") == "admin" %}checked{% endif %}> <span><strong>Admin</strong>: everything, plus edit or remove learners and manage staff</span></label>
+    </fieldset>
+    <button class="btn btn-primary" type="submit">Create invite</button>
+  </form>
+</div>
+
+<div class="panel">
+  <h2>Team</h2>
+  <table class="table">
+    <thead><tr><th scope="col">Name</th><th scope="col">Email</th><th scope="col">Role</th></tr></thead>
+    <tbody>
+      {% for person in staff %}
+      <tr><td>{{ person.full_name }}</td><td>{{ person.email }}</td><td>{{ role_name(person.role) }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  {% if pending %}
+  <h3>Waiting to join</h3>
+  <ul class="plain-list">
+    {% for inv in pending %}
+    <li>{{ inv.email }} · {{ role_name(inv.role) }} · expires {{ inv.expires_at.strftime("%d %b %Y") }}</li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+</div>
+
+{% if invite_link %}
+<script>
+  document.getElementById("copy-btn").addEventListener("click", async () => {
+    const input = document.getElementById("invite-link");
+    const status = document.getElementById("copy-status");
+    try {
+      await navigator.clipboard.writeText(input.value);
+      status.textContent = "Link copied.";
+    } catch {
+      input.select();
+      status.textContent = "Press Ctrl+C to copy the selected link.";
+    }
+  });
+</script>
+{% endif %}
+{% endblock %}

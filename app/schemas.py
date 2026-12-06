@@ -253,3 +253,7 @@ class TrackBreakdown(BaseModel):
 class DashboardTrends(BaseModel):
     months: list[MonthlyPoint]
     tracks: list[TrackBreakdown]
+
+class InviteCreate(BaseModel):
+    email: EmailStr
+    role: Literal["admin", "facilitator"]

@@ -175,3 +175,27 @@ button.btn { font: inherit; font-weight: 600; cursor: pointer; }
   position: absolute; width: 1px; height: 1px; overflow: hidden;
   clip: rect(0 0 0 0); white-space: nowrap;
 }
+
+/* ---------- Panels, notices, tables ---------- */
+.panel { background: var(--it-surface); border: 1px solid #DDE2E5; border-radius: 1rem; padding: 1.5rem; margin-bottom: 1.5rem; }
+.panel h2 { font-size: 1.25rem; margin: 0 0 1rem; }
+.notice { border: 3px solid var(--it-jade); background: #E7F4ED; border-radius: 1rem; padding: 1.25rem 1.5rem; margin-bottom: 1.5rem; }
+.notice h2 { font-size: 1.125rem; margin: 0 0 0.25rem; }
+.copy-row { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+.copy-row input { flex: 1; min-width: 14rem; min-height: 44px; padding: 0.5rem 0.75rem; font: inherit; border: 2px solid #5A6872; border-radius: 0.5rem; background: #fff; }
+
+fieldset.field { border: 0; padding: 0; margin: 0 0 1.25rem; }
+fieldset.field legend { font-weight: 600; margin-bottom: 0.5rem; }
+.radio { display: flex; gap: 0.625rem; align-items: flex-start; padding: 0.5rem 0; cursor: pointer; }
+.radio input { width: 22px; height: 22px; margin-top: 2px; accent-color: var(--it-jade); flex-shrink: 0; }
+
+.table { width: 100%; border-collapse: collapse; }
+.table th, .table td { text-align: left; padding: 0.75rem 0.5rem; border-bottom: 1px solid #DDE2E5; }
+.table th { font-size: 0.875rem; color: #3B4A55; }
+.plain-list { padding-left: 1.25rem; }
+
+.card-title { font-size: 1.0625rem; margin: 0.75rem 0 0.25rem; }
+.card-title a { color: var(--it-ink); text-decoration: none; }
+.card-title a::after { content: ""; position: absolute; inset: 0; }
+.features li { position: relative; }
+.features li:focus-within { outline: 3px solid var(--it-jade); outline-offset: 3px; }

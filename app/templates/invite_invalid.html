@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+
+{% block title %}Invite link not valid{% endblock %}
+
+{% block content %}
+<div class="auth-card">
+  <h1>This invite link is not valid</h1>
+  <p>It may have expired, already been used, or been replaced by a newer invite.</p>
+  <p>Ask your organisation's admin to send you a new link.</p>
+  <p><a href="/login">Already have an account? Sign in</a></p>
+</div>
+{% endblock %}
