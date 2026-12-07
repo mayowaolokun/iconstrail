@@ -1,0 +1,112 @@
+{% extends "base.html" %}
+
+{% block title %}Learners{% endblock %}
+
+{% block content %}
+<p class="no-print"><a href="/app">← Back to home</a></p>
+
+<div class="page-head">
+  <div>
+    <h1>Learner register</h1>
+    <p class="lead">{{ user.organisation.name }}</p>
+  </div>
+  <div class="head-actions no-print">
+    <button class="btn btn-ghost" type="button" onclick="window.print()">Print register</button>
+    <a class="btn btn-primary" href="/app/learners/new">Add learner</a>
+  </div>
+</div>
+
+{% if message %}
+<div class="notice no-print" role="status"><p>{{ message }}</p></div>
+{% endif %}
+
+<form class="filters no-print" method="get" action="/app/learners" role="search" aria-label="Filter learners">
+  <div class="field">
+    <label for="q">Search by name</label>
+    <input id="q" name="q" type="search" value="{{ q }}">
+  </div>
+  <div class="field">
+    <label for="track">Course</label>
+    <select id="track" name="track">
+      <option value="">All courses</option>
+      {% for t in tracks %}
+      <option value="{{ t.id }}" {% if t.id == track_id %}selected{% endif %}>{{ t.name }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="field">
+    <label for="sort">Sort by</label>
+    <select id="sort" name="sort">
+      {% for key, label in sorts.items() %}
+      <option value="{{ key }}" {% if key == sort %}selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="filter-actions">
+    <button class="btn btn-ghost" type="submit">Apply</button>
+    {% if q or track_id or sort != "name" %}<a href="/app/learners">Reset</a>{% endif %}
+  </div>
+</form>
+
+{# Shown only on paper, so a printed register says what it contains and when #}
+<p class="print-only print-meta">
+  Printed {{ uk_now() }} · {{ learners|length }} learner{{ "" if learners|length == 1 else "s" }}
+  {% if track_name %} · Course: {{ track_name }}{% endif %}
+  {% if q %} · Search: "{{ q }}"{% endif %}
+  · Sorted by {{ sorts[sort]|lower }}
+</p>
+
+{% if learners %}
+<div class="table-wrap" role="region" aria-labelledby="register-caption" tabindex="0">
+  <table class="table register">
+    <caption id="register-caption">
+      {{ learners|length }} active learner{{ "" if learners|length == 1 else "s" }}{% if q or track_id %} matching your filters{% endif %}
+    </caption>
+    <thead>
+      <tr>
+        <th scope="col" class="num">No.</th>
+        <th scope="col">Name</th>
+        <th scope="col">Also known as</th>
+        <th scope="col">Age band</th>
+        <th scope="col">Courses</th>
+        <th scope="col">Milestones</th>
+        <th scope="col">Date added</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for l in learners %}
+      {% set s = summary[l.id] %}
+      <tr>
+        <td class="num">{{ loop.index }}</td>
+        <th scope="row" class="name-cell">{{ l.display_name }}</th>
+        <td>{{ l.other_name or "" }}</td>
+        <td>{{ age_band_label(l.age_band) or "Not set" }}</td>
+        <td>
+          {% for name in s.tracks %}<span class="badge">{{ name }}</span> {% else %}<span class="muted">None yet</span>{% endfor %}
+        </td>
+        <td class="progress-cell">
+          {% if s.total %}
+            <span class="progress-text">{{ s.done }} of {{ s.total }}</span>
+            <span class="bar" aria-hidden="true"><span style="width: {{ s.percent }}%"></span></span>
+          {% else %}
+            <span class="muted">No milestones</span>
+          {% endif %}
+        </td>
+        <td class="nowrap">{{ l.joined_at | uk_date }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<div class="panel empty">
+  {% if q or track_id %}
+    <p>No learners match your filters. <a href="/app/learners">Reset filters</a></p>
+  {% else %}
+    <h2>No learners yet</h2>
+    <p>Add your first learner to start tracking attendance and progress.</p>
+    <a class="btn btn-primary" href="/app/learners/new">Add learner</a>
+  {% endif %}
+</div>
+{% endif %}
+{% endblock %}

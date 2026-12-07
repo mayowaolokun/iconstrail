@@ -8,7 +8,17 @@ from starlette.middleware.sessions import SessionMiddleware
 
 from app.config import settings
 from app.database import get_db
-from app.routers import account, auth, checkin, dashboard, learners, pages, sessions, tracks
+from app.routers import (
+    account,
+    auth,
+    checkin,
+    dashboard,
+    learner_pages,
+    learners,
+    pages,
+    sessions,
+    tracks,
+)
 
 BASE_DIR = Path(__file__).resolve().parent
 
@@ -24,8 +34,10 @@ app.add_middleware(
     https_only=settings.session_https_only,
 )
 
-# Web pages (home, sign up, sign in, signed-in area)
-app.include_router(pages.router)
+# Web pages
+app.include_router(pages.router)          # home, sign up, sign in, staff, invites
+app.include_router(account.router)        # forgot and reset password
+app.include_router(learner_pages.router)  # learner list and add learner
 
 # JSON API
 app.include_router(auth.router)
@@ -34,7 +46,6 @@ app.include_router(learners.router)
 app.include_router(sessions.router)
 app.include_router(checkin.router)
 app.include_router(dashboard.router)
-app.include_router(account.router)
 
 
 @app.get("/health")

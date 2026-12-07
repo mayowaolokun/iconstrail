@@ -7,3 +7,4 @@ pwdlib[argon2]==your-version
 itsdangerous==your-version
 qrcode==8.2
 python-multipart==0.0.34
+tzdata==2026.6

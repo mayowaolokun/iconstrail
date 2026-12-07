@@ -1,8 +1,28 @@
 from datetime import datetime
 from typing import Literal
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, EmailStr, Field
+from pydantic import (
+    AwareDatetime,
+    BaseModel,
+    ConfigDict,
+    EmailStr,
+    Field,
+    field_validator,
+    model_validator,
+)
 
+
+# ---------- Shared helpers ----------
+
+def _blank_to_none(value):
+    """Treat empty or space-only text as 'not given'."""
+    if isinstance(value, str):
+        value = value.strip()
+        return value or None
+    return value
+
+
+# ---------- Accounts ----------
 
 class SignupRequest(BaseModel):
     organisation_name: str = Field(min_length=2, max_length=200)
@@ -38,6 +58,13 @@ class SignupResponse(BaseModel):
     user: UserOut
 
 
+class InviteCreate(BaseModel):
+    email: EmailStr
+    role: Literal["admin", "facilitator"]
+
+
+# ---------- Tracks ----------
+
 class TrackCreate(BaseModel):
     name: str = Field(min_length=2, max_length=100)
     description: str | None = Field(default=None, max_length=2000)
@@ -59,24 +86,56 @@ class TrackOut(BaseModel):
     created_at: datetime
 
 
-AgeBand = Literal["under-8", "8-11", "12-15", "16-18", "adult"]
+# ---------- Learners ----------
+
+# Stored codes. The labels people see are in AGE_BANDS in app/routers/learner_pages.py
+AgeBand = Literal["under-5", "5-7", "8-11", "12-15", "16-18", "adult"]
+NamePreference = Literal["full", "nickname"]
 
 
 class LearnerCreate(BaseModel):
-    display_name: str = Field(min_length=1, max_length=100)
+    first_name: str | None = Field(default=None, max_length=50)
+    last_name: str | None = Field(default=None, max_length=50)
+    nickname: str | None = Field(default=None, max_length=50)
+    name_preference: NamePreference | None = None
     age_band: AgeBand | None = None
+
+    @field_validator("first_name", "last_name", "nickname", "age_band", mode="before")
+    @classmethod
+    def clean_text(cls, value):
+        return _blank_to_none(value)
+
+    @model_validator(mode="after")
+    def needs_a_name(self):
+        if not self.first_name and not self.nickname:
+            raise ValueError("Enter a first name or a nickname")
+        if self.last_name and not self.first_name:
+            raise ValueError("Add a first name to go with the last name")
+        return self
 
 
 class LearnerUpdate(BaseModel):
-    display_name: str | None = Field(default=None, min_length=1, max_length=100)
+    first_name: str | None = Field(default=None, max_length=50)
+    last_name: str | None = Field(default=None, max_length=50)
+    nickname: str | None = Field(default=None, max_length=50)
+    name_preference: NamePreference | None = None
     age_band: AgeBand | None = None
     is_active: bool | None = None
+
+    @field_validator("first_name", "last_name", "nickname", "age_band", mode="before")
+    @classmethod
+    def clean_text(cls, value):
+        return _blank_to_none(value)
 
 
 class LearnerOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
+    first_name: str | None
+    last_name: str | None
+    nickname: str | None
+    name_preference: str
     display_name: str
     age_band: str | None
     is_active: bool
@@ -96,6 +155,8 @@ class EnrolmentOut(BaseModel):
     status: str
     enrolled_at: datetime
 
+
+# ---------- Sessions ----------
 
 class SessionCreate(BaseModel):
     title: str = Field(min_length=2, max_length=200)
@@ -121,7 +182,8 @@ class SessionOut(BaseModel):
     track_id: int | None
     created_at: datetime
 
-    
+
+# ---------- Attendance and check-in ----------
 
 AttendanceStatus = Literal["present", "late", "absent"]
 
@@ -144,7 +206,6 @@ class AttendanceOut(BaseModel):
     method: str
     checked_in_at: datetime
 
-    
 
 class CheckInLearner(BaseModel):
     id: int
@@ -167,7 +228,8 @@ class CheckInResult(BaseModel):
     status: str
     already_checked_in: bool
 
-    
+
+# ---------- Milestones and progress ----------
 
 class MilestoneCreate(BaseModel):
     title: str = Field(min_length=2, max_length=200)
@@ -186,7 +248,6 @@ class MilestoneOut(BaseModel):
     title: str
     position: int
 
-    
 
 class ProgressCreate(BaseModel):
     milestone_id: int
@@ -217,7 +278,8 @@ class TrackProgress(BaseModel):
     percent: int
     milestones: list[MilestoneStatus]
 
-    
+
+# ---------- Dashboard ----------
 
 class DashboardSummary(BaseModel):
     total_learners: int
@@ -231,7 +293,6 @@ class DashboardSummary(BaseModel):
     new_learners_this_month: int
     repeat_attendance_percent: int | None
 
-    
 
 class MonthlyPoint(BaseModel):
     month: str
@@ -253,7 +314,3 @@ class TrackBreakdown(BaseModel):
 class DashboardTrends(BaseModel):
     months: list[MonthlyPoint]
     tracks: list[TrackBreakdown]
-
-class InviteCreate(BaseModel):
-    email: EmailStr
-    role: Literal["admin", "facilitator"]

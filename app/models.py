@@ -15,6 +15,10 @@ class Organisation(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
+    # Which learner name to show by default when both a full name and a nickname exist
+    learner_name_default: Mapped[str] = mapped_column(
+        String(20), default="full", server_default="full"
+    )
 
     users: Mapped[list["User"]] = relationship(back_populates="organisation")
     tracks: Mapped[list["Track"]] = relationship(back_populates="organisation")
@@ -71,7 +75,15 @@ class Learner(Base):
     organisation_id: Mapped[int] = mapped_column(
         ForeignKey("organisations.id"), index=True
     )
-    display_name: Mapped[str] = mapped_column(String(100))
+    first_name: Mapped[str | None] = mapped_column(String(50))
+    last_name: Mapped[str | None] = mapped_column(String(50))
+    nickname: Mapped[str | None] = mapped_column(String(50))
+    # Which name to show when both a full name and a nickname exist: "full" or "nickname"
+    name_preference: Mapped[str] = mapped_column(
+        String(20), default="full", server_default="full"
+    )
+    # Worked out from the names above; used everywhere a learner is shown
+    display_name: Mapped[str] = mapped_column(String(110))
     age_band: Mapped[str | None] = mapped_column(String(20))
     is_active: Mapped[bool] = mapped_column(default=True)
     joined_at: Mapped[datetime] = mapped_column(
@@ -80,6 +92,31 @@ class Learner(Base):
 
     organisation: Mapped["Organisation"] = relationship(back_populates="learners")
     enrolments: Mapped[list["Enrolment"]] = relationship(back_populates="learner")
+
+    @property
+    def full_name(self) -> str:
+        """Formal register order: 'Last, First'. First name alone if there's no last name."""
+        if self.first_name and self.last_name:
+            return f"{self.last_name}, {self.first_name}"
+        return self.first_name or ""
+
+    @property
+    def has_name(self) -> bool:
+        return bool(self.first_name or self.nickname)
+
+    @property
+    def other_name(self) -> str | None:
+        """The name not being displayed, when the learner has both."""
+        if self.full_name and self.nickname:
+            return self.full_name if self.display_name == self.nickname else self.nickname
+        return None
+
+    def refresh_display_name(self) -> None:
+        full = self.full_name
+        if full and self.nickname:
+            self.display_name = self.nickname if self.name_preference == "nickname" else full
+        else:
+            self.display_name = full or self.nickname or ""
 
 
 class Enrolment(Base):

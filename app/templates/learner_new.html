@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% from "_macros.html" import field, error_summary %}
+{% set field_errors = dict(errors) %}
+
+{% block title %}Add learner{% endblock %}
+
+{% block content %}
+<p><a href="/app/learners">← Back to learners</a></p>
+
+<div class="auth-card form-card">
+  <h1>Add a learner</h1>
+  <p class="lead">Enter a first name, a nickname, or both. Names are shown as Last name, First name.</p>
+
+  {{ error_summary(errors) }}
+
+  <form method="post" action="/app/learners/new" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token(request) }}">
+
+    <div class="name-grid">
+      {{ field("last_name", "Last name (optional)", values, field_errors, autocomplete="off") }}
+      {{ field("first_name", "First name", values, field_errors, autocomplete="off") }}
+    </div>
+    {{ field("nickname", "Nickname (optional)", values, field_errors, autocomplete="off", hint="What they like to be called, for example Mara or Sam T") }}
+
+    <fieldset class="field" id="name-choice">
+      <legend>Which name should IconsTrail show?</legend>
+      <p class="hint">Used when both a full name and a nickname are entered. Both are kept.</p>
+      <label class="radio"><input type="radio" name="name_preference" value="full" {% if values.get("name_preference", "full") == "full" %}checked{% endif %}> <span>Full name</span></label>
+      <label class="radio"><input type="radio" name="name_preference" value="nickname" {% if values.get("name_preference") == "nickname" %}checked{% endif %}> <span>Nickname</span></label>
+    </fieldset>
+
+    <div class="field{% if field_errors.get('age_band') %} field-has-error{% endif %}">
+      <label for="age_band">Age band (optional)</label>
+      {% if field_errors.get('age_band') %}<p class="field-error" id="age_band-error"><span class="visually-hidden">Error: </span>{{ field_errors['age_band'] }}</p>{% endif %}
+      <select id="age_band" name="age_band" {% if field_errors.get('age_band') %}aria-invalid="true" aria-describedby="age_band-error"{% endif %}>
+        <option value="">Not set</option>
+        {% for code, label in age_bands.items() %}
+        <option value="{{ code }}" {% if values.get('age_band') == code %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <fieldset class="field">
+      <legend>Tracks</legend>
+      {% if tracks %}
+        <p class="hint">Choose any tracks this learner is joining. You can add more later.</p>
+        {% for t in tracks %}
+        <label class="check">
+          <input type="checkbox" name="track_ids" value="{{ t.id }}" {% if t.id in values.get('track_ids', []) %}checked{% endif %}>
+          <span>{{ t.name }}</span>
+        </label>
+        {% endfor %}
+      {% else %}
+        <p class="hint">Your organisation has no tracks yet. You can still add the learner now and enrol them later.</p>
+      {% endif %}
+    </fieldset>
+
+    <button class="btn btn-primary btn-block" type="submit">Add learner</button>
+  </form>
+</div>
+
+<script>
+  // Only show the name choice when both a first name and a nickname are filled in
+  (() => {
+    const first = document.getElementById("first_name");
+    const nick = document.getElementById("nickname");
+    const choice = document.getElementById("name-choice");
+    const update = () => { choice.hidden = !(first.value.trim() && nick.value.trim()); };
+    first.addEventListener("input", update);
+    nick.addEventListener("input", update);
+    update();
+  })();
+</script>
+{% endblock %}

@@ -71,7 +71,12 @@ def create_learner(
     user: User = Depends(require_editor),
     db: Session = Depends(get_db),
 ):
-    learner = Learner(organisation_id=user.organisation_id, **data.model_dump())
+    learner = Learner(
+        organisation_id=user.organisation_id,
+        **data.model_dump(exclude={"name_preference"}),
+        name_preference=data.name_preference or user.organisation.learner_name_default,
+    )
+    learner.refresh_display_name()
     db.add(learner)
     db.commit()
     db.refresh(learner)
@@ -98,7 +103,22 @@ def update_learner(
 ):
     learner = get_org_learner(db, learner_id, user.organisation_id)
     for field, value in data.model_dump(exclude_unset=True).items():
+        if field in ("name_preference", "is_active") and value is None:
+            continue  # these columns must always have a value
         setattr(learner, field, value)
+
+    if not learner.has_name:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="A learner needs a first name or a nickname",
+        )
+    if learner.last_name and not learner.first_name:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Add a first name to go with the last name",
+        )
+
+    learner.refresh_display_name()
     db.commit()
     db.refresh(learner)
     return learner
