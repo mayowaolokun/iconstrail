@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Check in · {{ s.title }} · IconsTrail</title>
+  <link rel="icon" href="{{ url_for('static', path='brand/favicon.ico') }}" sizes="any">
+  <link rel="stylesheet" href="{{ url_for('static', path='brand/brand.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', path='css/app.css') }}">
+</head>
+<body class="qr-screen">
+  <main class="qr-stage">
+    <img class="qr-logo" src="{{ url_for('static', path='brand/iconstrail-logo.svg') }}" alt="IconsTrail" width="173" height="48">
+    <h1>{{ s.title }}</h1>
+    <p class="qr-sub">{{ s.starts_at | uk_day }} · {{ s.starts_at | uk_time }}</p>
+    <div class="qr-big" role="img" aria-label="QR code to check in to {{ s.title }}">{{ qr | safe }}</div>
+    <p class="qr-instructions">Scan with your phone camera, then tap your name.</p>
+    <p class="qr-timer" id="qr-timer" data-expires="{{ s.check_in_expires_at.isoformat() }}">
+      Open until {{ s.check_in_expires_at | uk_time }}
+    </p>
+    <p class="qr-back"><a href="/app/sessions/{{ s.id }}">Back to the register</a></p>
+  </main>
+  <script>
+    // Count down to when check-in closes, then tell people it has closed
+    (() => {
+      const el = document.getElementById("qr-timer");
+      const expires = new Date(el.dataset.expires);
+      const tick = () => {
+        const mins = Math.round((expires - new Date()) / 60000);
+        if (mins <= 0) { el.textContent = "Check-in has closed"; document.querySelector(".qr-big").style.opacity = 0.15; return; }
+        el.textContent = `Open for another ${mins} minute${mins === 1 ? "" : "s"}`;
+        setTimeout(tick, 30000);
+      };
+      tick();
+    })();
+  </script>
+</body>
+</html>

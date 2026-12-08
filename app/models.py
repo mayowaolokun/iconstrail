@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import DateTime, ForeignKey, String, Text, UniqueConstraint, func, true
+from sqlalchemy import DateTime, ForeignKey, String, Text, UniqueConstraint, false, func, true
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
@@ -19,6 +19,8 @@ class Organisation(Base):
     learner_name_default: Mapped[str] = mapped_column(
         String(20), default="full", server_default="full"
     )
+    # Self check-ins later than this many minutes after the start are marked Late
+    late_after_minutes: Mapped[int] = mapped_column(default=10, server_default="10")
 
     users: Mapped[list["User"]] = relationship(back_populates="organisation")
     tracks: Mapped[list["Track"]] = relationship(back_populates="organisation")
@@ -149,12 +151,17 @@ class LearningSession(Base):
     )
     track_id: Mapped[int | None] = mapped_column(ForeignKey("tracks.id"))
     title: Mapped[str] = mapped_column(String(200))
-    starts_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    starts_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    ends_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     location: Mapped[str | None] = mapped_column(String(200))
     check_in_token: Mapped[str | None] = mapped_column(String(64), unique=True)
     check_in_expires_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True)
     )
+    # Cancelled sessions are kept, but don't count against attendance rates
+    is_cancelled: Mapped[bool] = mapped_column(default=False, server_default=false())
+    cancel_note: Mapped[str | None] = mapped_column(String(500))
+    created_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
@@ -171,14 +178,19 @@ class Attendance(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     session_id: Mapped[int] = mapped_column(ForeignKey("sessions.id"), index=True)
     learner_id: Mapped[int] = mapped_column(ForeignKey("learners.id"), index=True)
-    status: Mapped[str] = mapped_column(String(20), default="present")
-    method: Mapped[str] = mapped_column(String(20), default="qr")
+    status: Mapped[str] = mapped_column(String(20), default="present")  # present, late or absent
+    method: Mapped[str] = mapped_column(String(20), default="qr")       # qr or staff
     checked_in_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
+    marked_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Anonymous marker for the phone used to self check in (part 2), never personal data
+    device_hash: Mapped[str | None] = mapped_column(String(64))
 
     session: Mapped["LearningSession"] = relationship(back_populates="attendances")
     learner: Mapped["Learner"] = relationship()
+    marked_by: Mapped["User | None"] = relationship()
 
 
 class Milestone(Base):

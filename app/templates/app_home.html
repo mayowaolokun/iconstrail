@@ -8,6 +8,11 @@
 
 <ul class="features">
   <li>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M8 15l2 2 4-4"/></svg>
+    <h2 class="card-title"><a href="/app/sessions">Sessions</a></h2>
+    <p>Schedule sessions, take the register and open QR check-in.</p>
+  </li>
+  <li>
     <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c0-3.9 3.1-7 7-7s7 3.1 7 7"/></svg>
     <h2 class="card-title"><a href="/app/learners">Learners</a></h2>
     <p>The learner register: add learners, enrol them on courses and follow their progress.</p>
@@ -20,8 +25,8 @@
   {% if user.role == "admin" %}
   <li>
     <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M17 11v6M14 14h6"/></svg>
-    <h2 class="card-title"><a href="/app/staff">Staff</a></h2>
-    <p>Invite colleagues and manage roles.</p>
+    <h2 class="card-title"><a href="/app/staff">Team</a></h2>
+    <p>Invite colleagues and manage their access.</p>
   </li>
   {% endif %}
 </ul>

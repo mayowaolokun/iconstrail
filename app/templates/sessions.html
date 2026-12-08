@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+
+{% block title %}Sessions{% endblock %}
+
+{% block content %}
+<p class="no-print"><a href="/app">← Back to home</a></p>
+
+<div class="page-head">
+  <div>
+    <h1>Sessions</h1>
+    <p class="lead">{{ user.organisation.name }}</p>
+  </div>
+  <div class="head-actions no-print">
+    <button class="btn btn-ghost" type="button" onclick="window.print()">Print list</button>
+    <a class="btn btn-primary" href="/app/sessions/new{{ '?track=' ~ track_id if track_id }}">Schedule session</a>
+  </div>
+</div>
+
+{% if message %}<div class="notice no-print" role="status"><p>{{ message }}</p></div>{% endif %}
+
+<nav class="tabs no-print" aria-label="Which sessions to show">
+  <a href="/app/sessions{{ '?track=' ~ track_id if track_id }}" {% if view == "upcoming" %}aria-current="page"{% endif %}>Upcoming</a>
+  <a href="/app/sessions?view=past{{ '&track=' ~ track_id if track_id }}" {% if view == "past" %}aria-current="page"{% endif %}>Past</a>
+  <a href="/app/sessions?view=cancelled{{ '&track=' ~ track_id if track_id }}" {% if view == "cancelled" %}aria-current="page"{% endif %}>Cancelled</a>
+</nav>
+
+<form class="filters no-print" method="get" action="/app/sessions" aria-label="Filter sessions">
+  <input type="hidden" name="view" value="{{ view }}">
+  <div class="field">
+    <label for="track">Course</label>
+    <select id="track" name="track">
+      <option value="">All courses</option>
+      {% for t in tracks %}
+      <option value="{{ t.id }}" {% if t.id == track_id %}selected{% endif %}>{{ t.name }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="filter-actions">
+    <button class="btn btn-ghost" type="submit">Apply</button>
+    {% if track_id %}<a href="/app/sessions?view={{ view }}">Reset</a>{% endif %}
+  </div>
+</form>
+
+<p class="print-only print-meta">Printed {{ uk_now() }} · {{ sessions|length }} {{ view }} session{{ "" if sessions|length == 1 else "s" }}</p>
+
+{% if sessions %}
+<div class="table-wrap" role="region" aria-labelledby="sessions-caption" tabindex="0">
+  <table class="table register">
+    <caption id="sessions-caption">{{ sessions|length }} {{ view }} session{{ "" if sessions|length == 1 else "s" }}</caption>
+    <thead>
+      <tr>
+        <th scope="col" class="num">No.</th>
+        <th scope="col">Date</th>
+        <th scope="col">Time</th>
+        <th scope="col">Session</th>
+        <th scope="col">Course</th>
+        <th scope="col">Location</th>
+        <th scope="col" class="num">Attended</th>
+        <th scope="col">Status</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for s in sessions %}
+      {% set state = session_state(s) %}
+      <tr>
+        <td class="num">{{ loop.index }}</td>
+        <td class="nowrap">{{ s.starts_at | uk_day }}</td>
+        <td class="nowrap">{{ s.starts_at | uk_time }}{% if s.ends_at %} to {{ s.ends_at | uk_time }}{% endif %}</td>
+        <th scope="row" class="name-cell"><a href="/app/sessions/{{ s.id }}">{{ s.title }}</a></th>
+        <td>{{ s.track.name if s.track else "All learners" }}</td>
+        <td>{{ s.location or "" }}</td>
+        <td class="num">{{ attended.get(s.id, 0) }}</td>
+        <td><span class="pill pill-state-{{ state }}">{{ session_state_label(state) }}</span></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<div class="panel empty">
+  {% if view == "upcoming" %}
+    <h2>No upcoming sessions</h2>
+    <p>Schedule a session, or a whole term of weekly sessions in one go.</p>
+    <a class="btn btn-primary" href="/app/sessions/new">Schedule session</a>
+  {% else %}
+    <p>No {{ view }} sessions{% if track_id %} for this course{% endif %}.</p>
+  {% endif %}
+</div>
+{% endif %}
+{% endblock %}

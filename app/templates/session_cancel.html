@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% from "_macros.html" import error_summary %}
+{% set field_errors = dict(errors) %}
+
+{% block title %}Cancel {{ s.title }}{% endblock %}
+
+{% block content %}
+<p><a href="/app/sessions/{{ s.id }}">← Back to the session</a></p>
+
+<div class="auth-card form-card">
+  <h1>Cancel {{ s.title }}?</h1>
+  <ul class="confirm-points">
+    <li>{{ s.starts_at | uk_day }} at {{ s.starts_at | uk_time }} will show as <strong>Cancelled</strong>.</li>
+    <li>It won't count against anyone's attendance rate.</li>
+    <li>Any marks already taken are kept. You can restore the session at any time.</li>
+  </ul>
+
+  {{ error_summary(errors) }}
+
+  <form method="post" action="/app/sessions/{{ s.id }}/cancel" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token(request) }}">
+    <div class="field{% if field_errors.get('note') %} field-has-error{% endif %}">
+      <label for="note">Reason (optional)</label>
+      <p class="hint" id="note-hint">For example, "Library closed" or "Bank holiday".</p>
+      {% if field_errors.get('note') %}<p class="field-error" id="note-error"><span class="visually-hidden">Error: </span>{{ field_errors['note'] }}</p>{% endif %}
+      <textarea id="note" name="note" rows="3" maxlength="{{ max_note }}"
+        aria-describedby="note-hint{% if field_errors.get('note') %} note-error{% endif %}">{{ values.get('note', '') }}</textarea>
+    </div>
+    <div class="form-actions">
+      <button class="btn btn-danger" type="submit">Cancel session</button>
+      <a href="/app/sessions/{{ s.id }}">Keep session</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

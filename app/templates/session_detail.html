@@ -1,0 +1,172 @@
+{% extends "base.html" %}
+
+{% block title %}{{ s.title }}{% endblock %}
+
+{% block content %}
+{% set state = session_state(s) %}
+<p class="no-print"><a href="/app/sessions">← Back to sessions</a></p>
+
+<div class="page-head">
+  <div>
+    <h1>{{ s.title }} <span class="pill pill-state-{{ state }}">{{ session_state_label(state) }}</span></h1>
+    <p class="lead">
+      {{ s.starts_at | uk_day }} · {{ s.starts_at | uk_time }}{% if s.ends_at %} to {{ s.ends_at | uk_time }}{% endif %}
+      · {{ s.track.name if s.track else "All learners" }}{% if s.location %} · {{ s.location }}{% endif %}
+    </p>
+    {% if s.is_cancelled and s.cancel_note %}<p class="small">Reason: {{ s.cancel_note }}</p>{% endif %}
+  </div>
+  <div class="head-actions no-print">
+    <button class="btn btn-ghost" type="button" onclick="window.print()">Print register</button>
+  </div>
+</div>
+
+{% if message %}<div class="notice no-print" role="status"><p>{{ message }}</p></div>{% endif %}
+{% if error %}<div class="error-summary no-print" role="alert"><p>{{ error }}</p></div>{% endif %}
+
+<div class="action-bar no-print" role="group" aria-label="Session actions">
+  <a class="btn btn-ghost btn-small" href="/app/sessions/{{ s.id }}/edit">Edit</a>
+  {% if s.is_cancelled %}
+    <form method="post" action="/app/sessions/{{ s.id }}/restore">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token(request) }}">
+      <button class="btn btn-ghost btn-small" type="submit">Restore session</button>
+    </form>
+  {% else %}
+    <a class="btn btn-danger-ghost btn-small" href="/app/sessions/{{ s.id }}/cancel">Cancel session</a>
+  {% endif %}
+</div>
+
+<p class="print-only print-meta">{{ user.organisation.name }} · Register printed {{ uk_now() }}</p>
+
+{% if not s.is_cancelled %}
+<section class="panel no-print checkin-panel" aria-labelledby="checkin-title">
+  <h2 id="checkin-title">QR check-in</h2>
+  {% if is_open %}
+    <div class="checkin-open">
+      <div class="qr-small" aria-hidden="true">{{ qr | safe }}</div>
+      <div>
+        <p><strong>Check-in is open</strong> until {{ s.check_in_expires_at | uk_time }}. Learners with a phone can scan the code to check themselves in.</p>
+        <div class="form-actions">
+          <a class="btn btn-primary btn-small" href="/app/sessions/{{ s.id }}/qr" target="_blank" rel="noopener">Show full screen</a>
+          <form method="post" action="/app/sessions/{{ s.id }}/check-in/close">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token(request) }}">
+            <button class="btn btn-ghost btn-small" type="submit">Close check-in</button>
+          </form>
+        </div>
+      </div>
+    </div>
+  {% else %}
+    <p>Open check-in to show a QR code. It stays open for 3 hours, or until you close it. Learners without a phone can be marked below.</p>
+    <form method="post" action="/app/sessions/{{ s.id }}/check-in/open">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token(request) }}">
+      <button class="btn btn-primary btn-small" type="submit">Open check-in</button>
+    </form>
+  {% endif %}
+</section>
+{% endif %}
+
+<section class="panel" id="register" aria-labelledby="register-title">
+  <div class="panel-head">
+    <h2 id="register-title">Register</h2>
+    {% if not s.is_cancelled and counts.unmarked %}
+    <form method="post" action="/app/sessions/{{ s.id }}/mark-all" class="no-print">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token(request) }}">
+      <button class="btn btn-ghost btn-small" type="submit">Mark all remaining as present</button>
+    </form>
+    {% endif %}
+  </div>
+
+  <ul class="count-chips" aria-label="Attendance so far">
+    <li class="chip-present"><strong id="count-present">{{ counts.present }}</strong> present</li>
+    <li class="chip-late"><strong id="count-late">{{ counts.late }}</strong> late</li>
+    <li class="chip-absent"><strong id="count-absent">{{ counts.absent }}</strong> absent</li>
+    <li class="chip-unmarked"><strong id="count-unmarked">{{ counts.unmarked }}</strong> not marked</li>
+  </ul>
+  <p id="register-announcer" class="visually-hidden" aria-live="polite"></p>
+
+  {% if rows %}
+  <ol class="reg-list">
+    {% for row in rows %}
+    {% set l = row.learner %}
+    {% set m = row.mark %}
+    <li class="reg-row" id="learner-{{ l.id }}" data-status="{{ m.status if m else '' }}">
+      <span class="reg-num">{{ loop.index }}</span>
+      <div class="reg-name">
+        <a href="/app/learners/{{ l.id }}">{{ l.display_name }}</a>
+        {% if not row.expected %}<span class="small"> · no longer on this course</span>{% endif %}
+        <span class="reg-meta small">{{ mark_meta(m) }}</span>
+      </div>
+      {% if not s.is_cancelled %}
+      <form class="mark-form no-print" method="post" action="/app/sessions/{{ s.id }}/mark">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token(request) }}">
+        <input type="hidden" name="learner_id" value="{{ l.id }}">
+        <div class="mark-buttons" role="group" aria-label="Attendance for {{ l.display_name }}">
+          {% for key, label in marks.items() %}
+          <button class="mark-btn mark-{{ key }}" type="submit" name="mark" value="{{ key }}"
+                  aria-pressed="{{ 'true' if m and m.status == key else 'false' }}">{{ label }}</button>
+          {% endfor %}
+          <button class="mark-clear" type="submit" name="mark" value="clear" {% if not m %}hidden{% endif %}>
+            Clear<span class="visually-hidden"> mark for {{ l.display_name }}</span>
+          </button>
+        </div>
+      </form>
+      {% endif %}
+      <span class="print-only print-mark">{{ marks.get(m.status, "") if m else "" }}</span>
+    </li>
+    {% endfor %}
+  </ol>
+  {% else %}
+    <p>No learners are expected for this session.
+      {% if s.track %}Enrol learners on {{ s.track.name }} first.{% else %}Add learners first.{% endif %}</p>
+  {% endif %}
+</section>
+
+<script>
+  // Save marks instantly without reloading the page. Without JavaScript, the forms still work normally.
+  (() => {
+    const announcer = document.getElementById("register-announcer");
+    const setCounts = (c) => {
+      for (const key of ["present", "late", "absent", "unmarked"]) {
+        const el = document.getElementById(`count-${key}`);
+        if (el) el.textContent = c[key];
+      }
+    };
+    document.querySelectorAll("form.mark-form").forEach((form) => {
+      form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const button = event.submitter;
+        const data = new FormData(form);
+        if (button && button.name) data.set(button.name, button.value);
+        const row = form.closest(".reg-row");
+        form.querySelectorAll("button").forEach((b) => (b.disabled = true));
+        try {
+          const response = await fetch(form.action, {
+            method: "POST", body: data, headers: { "X-Requested-With": "fetch" },
+          });
+          const json = await response.json().catch(() => ({}));
+          if (!response.ok) {
+            announcer.textContent = json.message || json.detail || "That didn't save. Please try again.";
+            alert(announcer.textContent);
+            return;
+          }
+          row.dataset.status = json.status;
+          form.querySelectorAll("button[name=mark]").forEach((b) => {
+            if (b.value === "clear") b.hidden = !json.status;
+            else b.setAttribute("aria-pressed", b.value === json.status ? "true" : "false");
+          });
+          row.querySelector(".reg-meta").textContent = json.meta;
+          setCounts(json.counts);
+          announcer.textContent = json.message;
+        } catch {
+          // Network problem: fall back to a normal form submit so the mark still saves
+          const hidden = document.createElement("input");
+          hidden.type = "hidden"; hidden.name = "mark"; hidden.value = button ? button.value : "";
+          form.appendChild(hidden);
+          form.submit();
+        } finally {
+          form.querySelectorAll("button").forEach((b) => (b.disabled = false));
+        }
+      });
+    });
+  })();
+</script>
+{% endblock %}
