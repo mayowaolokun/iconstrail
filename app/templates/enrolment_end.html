@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% from "_macros.html" import error_summary %}
+{% set field_errors = dict(errors) %}
+{% set transfer = mode == "transfer" %}
+
+{% block title %}{{ "Transfer" if transfer else "Withdraw" }} {{ learner.display_name }}{% endblock %}
+
+{% block content %}
+<p><a href="/app/learners/{{ learner.id }}">← Back to {{ learner.display_name }}</a></p>
+
+<div class="auth-card form-card">
+  <h1>{{ "Move" if transfer else "Withdraw" }} {{ learner.display_name }} {{ "from" }} {{ enrolment.track.name }}</h1>
+  <ul class="confirm-points">
+    {% if transfer %}
+      <li>{{ enrolment.track.name }} will show as <strong>Transferred</strong>, with today's date.</li>
+      <li>They'll be enrolled on the new course straight away.</li>
+    {% else %}
+      <li>{{ enrolment.track.name }} will show as <strong>Withdrawn</strong>, with today's date.</li>
+    {% endif %}
+    <li>Milestones they've already achieved stay in their record.</li>
+  </ul>
+
+  {{ error_summary(errors) }}
+
+  <form method="post" action="/app/learners/{{ learner.id }}/enrolments/{{ enrolment.id }}/{{ mode }}" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token(request) }}">
+
+    {% if transfer %}
+    <div class="field{% if field_errors.get('track_id') %} field-has-error{% endif %}">
+      <label for="track_id">New course</label>
+      {% if field_errors.get('track_id') %}<p class="field-error" id="track_id-error"><span class="visually-hidden">Error: </span>{{ field_errors['track_id'] }}</p>{% endif %}
+      {% if targets %}
+      <select id="track_id" name="track_id" {% if field_errors.get('track_id') %}aria-invalid="true" aria-describedby="track_id-error"{% endif %}>
+        <option value="">Choose a course</option>
+        {% for t in targets %}
+        <option value="{{ t.id }}" {% if values.get('track_id') == t.id %}selected{% endif %}>{{ t.name }}</option>
+        {% endfor %}
+      </select>
+      {% else %}
+        <p class="hint">There are no other active courses to move to. Create one first, or withdraw instead.</p>
+      {% endif %}
+    </div>
+    {% endif %}
+
+    <div class="field{% if field_errors.get('note') %} field-has-error{% endif %}">
+      <label for="note">Reason (optional)</label>
+      <p class="hint" id="note-hint">For example, "Moved to the Saturday group" or "Family moved away". Up to {{ max_note }} characters. Avoid sensitive personal details.</p>
+      {% if field_errors.get('note') %}<p class="field-error" id="note-error"><span class="visually-hidden">Error: </span>{{ field_errors['note'] }}</p>{% endif %}
+      <textarea id="note" name="note" rows="3" maxlength="{{ max_note }}"
+        aria-describedby="note-hint{% if field_errors.get('note') %} note-error{% endif %}"
+        {% if field_errors.get('note') %}aria-invalid="true"{% endif %}>{{ values.get('note', '') }}</textarea>
+    </div>
+
+    <div class="form-actions">
+      <button class="btn btn-primary" type="submit" {% if transfer and not targets %}disabled{% endif %}>
+        {{ "Transfer learner" if transfer else "Withdraw learner" }}
+      </button>
+      <a href="/app/learners/{{ learner.id }}">Cancel</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

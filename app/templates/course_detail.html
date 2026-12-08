@@ -1,0 +1,135 @@
+{% extends "base.html" %}
+
+{% block title %}{{ course.name }}{% endblock %}
+
+{% block content %}
+<p class="no-print"><a href="/app/courses">← Back to courses</a></p>
+
+<div class="page-head">
+  <div>
+    <h1>{{ course.name }}
+      {% if not course.is_active %}<span class="pill pill-archived">Archived</span>{% endif %}
+    </h1>
+    {% if course.description %}<p class="lead">{{ course.description }}</p>{% endif %}
+  </div>
+  <div class="head-actions no-print">
+    <button class="btn btn-ghost" type="button" onclick="window.print()">Print</button>
+  </div>
+</div>
+
+{% if message %}<div class="notice no-print" role="status"><p>{{ message }}</p></div>{% endif %}
+{% if error %}<div class="error-summary no-print" role="alert"><p>{{ error }}</p></div>{% endif %}
+
+{% if user.role == "admin" %}
+<div class="action-bar no-print" aria-label="Course actions" role="group">
+  <a class="btn btn-ghost btn-small" href="/app/courses/{{ course.id }}/edit">Edit details</a>
+  <a class="btn btn-ghost btn-small" href="/app/courses/{{ course.id }}/milestones">Manage milestones</a>
+  {% if course.is_active %}
+    <a class="btn btn-ghost btn-small" href="/app/courses/{{ course.id }}/archive">Archive</a>
+  {% else %}
+    <form method="post" action="/app/courses/{{ course.id }}/restore">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token(request) }}">
+      <button class="btn btn-ghost btn-small" type="submit">Restore</button>
+    </form>
+  {% endif %}
+  {% if can_delete %}
+    <a class="btn btn-danger-ghost btn-small" href="/app/courses/{{ course.id }}/delete">Delete</a>
+  {% endif %}
+</div>
+{% endif %}
+
+<p class="print-only print-meta">{{ user.organisation.name }} · Printed {{ uk_now() }}</p>
+
+<ul class="stat-row">
+  <li><span class="stat-value">{{ total }}</span><span class="stat-label">Milestones</span></li>
+  <li><span class="stat-value">{{ active_count }}</span><span class="stat-label">Learners active</span></li>
+  <li><span class="stat-value">{{ learner_count }}</span><span class="stat-label">Ever enrolled</span></li>
+  <li><span class="stat-value">{{ course.created_at | uk_date }}</span><span class="stat-label">Created</span></li>
+</ul>
+
+<section class="panel" aria-labelledby="milestones-title">
+  <h2 id="milestones-title">Milestones</h2>
+  {% if milestones %}
+  <div class="table-wrap" role="region" aria-labelledby="milestones-title" tabindex="0">
+    <table class="table register">
+      <thead>
+        <tr><th scope="col" class="num">Step</th><th scope="col">Milestone</th><th scope="col">Achieved by</th></tr>
+      </thead>
+      <tbody>
+        {% for m in milestones %}
+        {% set got = achieved_by_milestone.get(m.id, 0) %}
+        {% set pct = (got / learner_count * 100)|round|int if learner_count else 0 %}
+        <tr>
+          <td class="num">{{ loop.index }}</td>
+          <th scope="row" class="name-cell">{{ m.title }}</th>
+          <td class="progress-cell">
+            <span class="progress-text">{{ got }} of {{ learner_count }} learner{{ "" if learner_count == 1 else "s" }}</span>
+            <span class="bar" aria-hidden="true"><span style="width: {{ pct }}%"></span></span>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+    <p>This course has no milestones yet.{% if user.role == "admin" %} <a href="/app/courses/{{ course.id }}/milestones">Add milestones</a>{% endif %}</p>
+  {% endif %}
+</section>
+
+<section class="panel" aria-labelledby="learners-title">
+  <h2 id="learners-title">Learners on this course</h2>
+  {% if enrolments %}
+  <div class="table-wrap" role="region" aria-labelledby="learners-title" tabindex="0">
+    <table class="table register">
+      <thead>
+        <tr>
+          <th scope="col" class="num">No.</th>
+          <th scope="col">Name</th>
+          <th scope="col">Age band</th>
+          <th scope="col">Status</th>
+          <th scope="col">Progress</th>
+          <th scope="col">Enrolled</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for enrolment, l in enrolments %}
+        {% set done = done_by_learner.get(l.id, 0) %}
+        {% set pct = (done / total * 100)|round|int if total else 0 %}
+        <tr>
+          <td class="num">{{ loop.index }}</td>
+          <th scope="row" class="name-cell">{{ l.display_name }}</th>
+          <td>{{ age_band_label(l.age_band) or "Not set" }}</td>
+          <td><span class="pill pill-{{ enrolment.status }}">{{ enrolment_status(enrolment.status) }}</span></td>
+          <td class="progress-cell">
+            {% if total %}
+              <span class="progress-text">{{ done }} of {{ total }} · {{ pct }}%</span>
+              <span class="bar" aria-hidden="true"><span style="width: {{ pct }}%"></span></span>
+            {% else %}<span class="muted">No milestones</span>{% endif %}
+          </td>
+          <td class="nowrap">{{ enrolment.enrolled_at | uk_date }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+    <p>No learners are enrolled yet. You can choose courses when you <a href="/app/learners/new">add a learner</a>.</p>
+  {% endif %}
+</section>
+
+<section class="panel no-print" aria-labelledby="activity-title">
+  <h2 id="activity-title">Recent changes</h2>
+  {% if activity %}
+  <ol class="timeline">
+    {% for entry, who in activity %}
+    <li>
+      <span class="timeline-text">{{ entry.summary }}</span>
+      <span class="small">{{ who.full_name if who else "System" }} · <time datetime="{{ entry.created_at.isoformat() }}">{{ entry.created_at | uk_datetime }}</time></span>
+    </li>
+    {% endfor %}
+  </ol>
+  {% else %}
+    <p class="muted">No changes recorded yet.</p>
+  {% endif %}
+</section>
+{% endblock %}

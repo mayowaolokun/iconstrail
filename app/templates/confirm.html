@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+
+{% block title %}{{ heading }}{% endblock %}
+
+{% block content %}
+<div class="auth-card form-card">
+  <h1>{{ heading }}</h1>
+  <ul class="confirm-points">
+    {% for point in points %}<li>{{ point }}</li>{% endfor %}
+  </ul>
+  <form method="post" action="{{ action }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token(request) }}">
+    <div class="form-actions">
+      <button class="btn {{ 'btn-danger' if danger else 'btn-primary' }}" type="submit">{{ button }}</button>
+      <a href="{{ cancel }}">Cancel</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

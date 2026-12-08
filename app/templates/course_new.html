@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% from "_macros.html" import field, error_summary %}
+{% set field_errors = dict(errors) %}
+
+{% block title %}Create course{% endblock %}
+
+{% block content %}
+<p><a href="/app/courses">← Back to courses</a></p>
+
+<div class="auth-card form-card">
+  <h1>Create a course</h1>
+  <p class="lead">Add the course and the milestones learners will work towards.</p>
+
+  {{ error_summary(errors) }}
+
+  <form method="post" action="/app/courses/new" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token(request) }}">
+
+    {{ field("name", "Course name", values, field_errors, autocomplete="off", hint="For example, Scratch for Beginners or Python Level 1") }}
+
+    <div class="field{% if field_errors.get('description') %} field-has-error{% endif %}">
+      <label for="description">Description (optional)</label>
+      <p class="hint" id="description-hint">What the course covers and who it's for.</p>
+      {% if field_errors.get('description') %}<p class="field-error" id="description-error"><span class="visually-hidden">Error: </span>{{ field_errors['description'] }}</p>{% endif %}
+      <textarea id="description" name="description" rows="3"
+        aria-describedby="description-hint{% if field_errors.get('description') %} description-error{% endif %}"
+        {% if field_errors.get('description') %}aria-invalid="true"{% endif %}>{{ values.get('description', '') }}</textarea>
+    </div>
+
+    <div class="field{% if field_errors.get('milestones') %} field-has-error{% endif %}">
+      <label for="milestones">Milestones (optional)</label>
+      <p class="hint" id="milestones-hint">One per line, in the order learners will reach them. Up to {{ max_milestones }}. You can add, rename or reorder them later.</p>
+      {% if field_errors.get('milestones') %}<p class="field-error" id="milestones-error"><span class="visually-hidden">Error: </span>{{ field_errors['milestones'] }}</p>{% endif %}
+      <textarea id="milestones" name="milestones" rows="8"
+        placeholder="Make a sprite move&#10;Use a loop&#10;Add a score counter&#10;Share a finished game"
+        aria-describedby="milestones-hint{% if field_errors.get('milestones') %} milestones-error{% endif %}"
+        {% if field_errors.get('milestones') %}aria-invalid="true"{% endif %}>{{ values.get('milestones', '') }}</textarea>
+      <p class="small" id="milestone-count" aria-live="polite"></p>
+    </div>
+
+    <button class="btn btn-primary btn-block" type="submit">Create course</button>
+  </form>
+</div>
+
+<script>
+  // Live count of milestones as the admin types
+  (() => {
+    const box = document.getElementById("milestones");
+    const out = document.getElementById("milestone-count");
+    const update = () => {
+      const n = box.value.split("\n").filter(line => line.replace(/^[\s\-•*]+/, "").trim()).length;
+      out.textContent = n ? `${n} milestone${n === 1 ? "" : "s"}` : "";
+    };
+    box.addEventListener("input", update);
+    update();
+  })();
+</script>
+{% endblock %}

@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% from "_macros.html" import field, error_summary %}
+{% set field_errors = dict(errors) %}
+
+{% block title %}Edit {{ course.name }}{% endblock %}
+
+{% block content %}
+<p><a href="/app/courses/{{ course.id }}">← Back to {{ course.name }}</a></p>
+
+<div class="auth-card form-card">
+  <h1>Edit course details</h1>
+
+  {{ error_summary(errors) }}
+
+  <form method="post" action="/app/courses/{{ course.id }}/edit" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token(request) }}">
+
+    {{ field("name", "Course name", values, field_errors, autocomplete="off") }}
+
+    <div class="field{% if field_errors.get('description') %} field-has-error{% endif %}">
+      <label for="description">Description (optional)</label>
+      {% if field_errors.get('description') %}<p class="field-error" id="description-error"><span class="visually-hidden">Error: </span>{{ field_errors['description'] }}</p>{% endif %}
+      <textarea id="description" name="description" rows="4"
+        {% if field_errors.get('description') %}aria-invalid="true" aria-describedby="description-error"{% endif %}>{{ values.get('description', '') }}</textarea>
+    </div>
+
+    <div class="form-actions">
+      <button class="btn btn-primary" type="submit">Save changes</button>
+      <a href="/app/courses/{{ course.id }}">Cancel</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

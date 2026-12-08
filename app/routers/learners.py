@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.activity import log_activity
 from app.database import get_db
 from app.dependencies import get_current_user, require_admin, require_editor
 from app.models import Enrolment, Learner, Milestone, MilestoneProgress, Track, User
@@ -78,6 +79,8 @@ def create_learner(
     )
     learner.refresh_display_name()
     db.add(learner)
+    db.flush()
+    log_activity(db, user, "learner.created", f"Added learner {learner.display_name}", learner=learner)
     db.commit()
     db.refresh(learner)
     return learner
@@ -102,10 +105,13 @@ def update_learner(
     db: Session = Depends(get_db),
 ):
     learner = get_org_learner(db, learner_id, user.organisation_id)
+    changed = []
     for field, value in data.model_dump(exclude_unset=True).items():
         if field in ("name_preference", "is_active") and value is None:
             continue  # these columns must always have a value
-        setattr(learner, field, value)
+        if getattr(learner, field) != value:
+            changed.append(field.replace("_", " "))
+            setattr(learner, field, value)
 
     if not learner.has_name:
         raise HTTPException(
@@ -119,6 +125,9 @@ def update_learner(
         )
 
     learner.refresh_display_name()
+    if changed:
+        log_activity(db, user, "learner.edited",
+                     f"Updated {', '.join(changed)} for {learner.display_name}", learner=learner)
     db.commit()
     db.refresh(learner)
     return learner
@@ -132,8 +141,10 @@ def archive_learner(
 ):
     """Archive rather than delete, so attendance and progress history stay in reports."""
     learner = get_org_learner(db, learner_id, user.organisation_id)
-    learner.is_active = False
-    db.commit()
+    if learner.is_active:
+        learner.is_active = False
+        log_activity(db, user, "learner.archived", f"Archived learner {learner.display_name}", learner=learner)
+        db.commit()
 
 
 # ---------- Enrolments ----------
@@ -171,11 +182,13 @@ def enrol_learner(
     if existing:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail="Learner is already enrolled on this track",
+            detail="Learner is already enrolled on this course",
         )
 
     enrolment = Enrolment(learner_id=learner.id, track_id=track.id)
     db.add(enrolment)
+    log_activity(db, user, "enrolment.created",
+                 f"Enrolled {learner.display_name} on {track.name}", learner=learner, track=track)
     db.commit()
     db.refresh(enrolment)
     return enrolment
@@ -210,6 +223,7 @@ def learner_progress(
                 completed_at=done.get(m.id),
             )
             for m in track.milestones
+            if m.is_active  # retired milestones don't count towards progress
         ]
         completed = sum(1 for m in milestones if m.completed)
         total = len(milestones)
@@ -240,6 +254,12 @@ def record_progress(
     learner = get_org_learner(db, learner_id, user.organisation_id)
     milestone = get_org_milestone(db, data.milestone_id, user.organisation_id)
 
+    if not milestone.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="This milestone has been retired",
+        )
+
     enrolled = db.scalar(
         select(Enrolment.id).where(
             Enrolment.learner_id == learner.id,
@@ -249,7 +269,7 @@ def record_progress(
     if not enrolled:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Learner is not enrolled on this milestone's track",
+            detail="Learner is not enrolled on this milestone's course",
         )
 
     existing = db.scalar(
@@ -270,6 +290,9 @@ def record_progress(
         recorded_by_id=user.id,
     )
     db.add(progress)
+    log_activity(db, user, "milestone.achieved",
+                 f"{learner.display_name} achieved '{milestone.title}'",
+                 learner=learner, track=milestone.track)
     db.commit()
     db.refresh(progress)
     return progress
@@ -296,5 +319,9 @@ def remove_progress(
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="Progress not found"
         )
+    milestone = progress.milestone
+    log_activity(db, user, "milestone.removed",
+                 f"Removed '{milestone.title}' from {learner.display_name}'s progress",
+                 learner=learner, track=milestone.track)
     db.delete(progress)
     db.commit()

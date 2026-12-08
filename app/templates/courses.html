@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+
+{% block title %}Courses{% endblock %}
+
+{% block content %}
+<p class="no-print"><a href="/app">← Back to home</a></p>
+
+<div class="page-head">
+  <div>
+    <h1>Courses</h1>
+    <p class="lead">{{ user.organisation.name }}</p>
+  </div>
+  <div class="head-actions no-print">
+    <button class="btn btn-ghost" type="button" onclick="window.print()">Print list</button>
+    {% if user.role == "admin" %}
+    <a class="btn btn-primary" href="/app/courses/new">Create course</a>
+    {% endif %}
+  </div>
+</div>
+
+{% if message %}
+<div class="notice no-print" role="status"><p>{{ message }}</p></div>
+{% endif %}
+
+<nav class="tabs no-print" aria-label="Which courses to show">
+  <a href="/app/courses" {% if show == "active" %}aria-current="page"{% endif %}>Active</a>
+  <a href="/app/courses?show=all" {% if show == "all" %}aria-current="page"{% endif %}>All, including archived</a>
+</nav>
+
+<p class="print-only print-meta">
+  Printed {{ uk_now() }} · {{ courses|length }} course{{ "" if courses|length == 1 else "s" }}{% if show == "all" %} (including archived){% endif %}
+</p>
+
+{% if courses %}
+<div class="table-wrap" role="region" aria-labelledby="courses-caption" tabindex="0">
+  <table class="table register">
+    <caption id="courses-caption">
+      {{ courses|length }} {{ "active " if show == "active" else "" }}course{{ "" if courses|length == 1 else "s" }}
+    </caption>
+    <thead>
+      <tr>
+        <th scope="col" class="num">No.</th>
+        <th scope="col">Course</th>
+        <th scope="col">Description</th>
+        <th scope="col" class="num">Milestones</th>
+        <th scope="col" class="num">Learners</th>
+        <th scope="col">Status</th>
+        <th scope="col">Created</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for c in courses %}
+      <tr>
+        <td class="num">{{ loop.index }}</td>
+        <th scope="row" class="name-cell"><a href="/app/courses/{{ c.id }}">{{ c.name }}</a></th>
+        <td class="desc-cell">{{ c.description or "" }}</td>
+        <td class="num">{{ milestone_counts.get(c.id, 0) }}</td>
+        <td class="num">{{ learner_counts.get(c.id, 0) }}</td>
+        <td>
+          {% if c.is_active %}<span class="pill pill-active">Active</span>
+          {% else %}<span class="pill pill-archived">Archived</span>{% endif %}
+        </td>
+        <td class="nowrap">{{ c.created_at | uk_date }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<div class="panel empty">
+  <h2>No courses yet</h2>
+  {% if user.role == "admin" %}
+    <p>Create your first course and its milestones, then enrol learners on it.</p>
+    <a class="btn btn-primary" href="/app/courses/new">Create course</a>
+  {% else %}
+    <p>Your admin hasn't created any courses yet.</p>
+  {% endif %}
+</div>
+{% endif %}
+{% endblock %}

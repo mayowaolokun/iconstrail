@@ -41,9 +41,9 @@
     </div>
 
     <fieldset class="field">
-      <legend>Tracks</legend>
+      <legend>Courses</legend>
       {% if tracks %}
-        <p class="hint">Choose any tracks this learner is joining. You can add more later.</p>
+        <p class="hint">Choose any courses this learner is joining. You can add more later.</p>
         {% for t in tracks %}
         <label class="check">
           <input type="checkbox" name="track_ids" value="{{ t.id }}" {% if t.id in values.get('track_ids', []) %}checked{% endif %}>
@@ -51,7 +51,7 @@
         </label>
         {% endfor %}
       {% else %}
-        <p class="hint">Your organisation has no tracks yet. You can still add the learner now and enrol them later.</p>
+        <p class="hint">There are no courses yet. You can still add the learner now and enrol them later.</p>
       {% endif %}
     </fieldset>
 

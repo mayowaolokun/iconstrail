@@ -20,7 +20,13 @@
 <div class="notice no-print" role="status"><p>{{ message }}</p></div>
 {% endif %}
 
+<nav class="tabs no-print" aria-label="Which learners to show">
+  <a href="/app/learners" {% if show == "active" %}aria-current="page"{% endif %}>Active</a>
+  <a href="/app/learners?show=archived" {% if show == "archived" %}aria-current="page"{% endif %}>Archived ({{ archived_count }})</a>
+</nav>
+
 <form class="filters no-print" method="get" action="/app/learners" role="search" aria-label="Filter learners">
+  <input type="hidden" name="show" value="{{ show }}">
   <div class="field">
     <label for="q">Search by name</label>
     <input id="q" name="q" type="search" value="{{ q }}">
@@ -44,13 +50,12 @@
   </div>
   <div class="filter-actions">
     <button class="btn btn-ghost" type="submit">Apply</button>
-    {% if q or track_id or sort != "name" %}<a href="/app/learners">Reset</a>{% endif %}
+    {% if q or track_id or sort != "name" %}<a href="/app/learners{{ '?show=archived' if show == 'archived' }}">Reset</a>{% endif %}
   </div>
 </form>
 
-{# Shown only on paper, so a printed register says what it contains and when #}
 <p class="print-only print-meta">
-  Printed {{ uk_now() }} · {{ learners|length }} learner{{ "" if learners|length == 1 else "s" }}
+  Printed {{ uk_now() }} · {{ learners|length }} {{ "archived " if show == "archived" }}learner{{ "" if learners|length == 1 else "s" }}
   {% if track_name %} · Course: {{ track_name }}{% endif %}
   {% if q %} · Search: "{{ q }}"{% endif %}
   · Sorted by {{ sorts[sort]|lower }}
@@ -60,7 +65,7 @@
 <div class="table-wrap" role="region" aria-labelledby="register-caption" tabindex="0">
   <table class="table register">
     <caption id="register-caption">
-      {{ learners|length }} active learner{{ "" if learners|length == 1 else "s" }}{% if q or track_id %} matching your filters{% endif %}
+      {{ learners|length }} {{ show }} learner{{ "" if learners|length == 1 else "s" }}{% if q or track_id %} matching your filters{% endif %}
     </caption>
     <thead>
       <tr>
@@ -78,11 +83,11 @@
       {% set s = summary[l.id] %}
       <tr>
         <td class="num">{{ loop.index }}</td>
-        <th scope="row" class="name-cell">{{ l.display_name }}</th>
+        <th scope="row" class="name-cell"><a href="/app/learners/{{ l.id }}">{{ l.display_name }}</a></th>
         <td>{{ l.other_name or "" }}</td>
         <td>{{ age_band_label(l.age_band) or "Not set" }}</td>
         <td>
-          {% for name in s.tracks %}<span class="badge">{{ name }}</span> {% else %}<span class="muted">None yet</span>{% endfor %}
+          {% for name in s.tracks %}<span class="badge">{{ name }}</span> {% else %}<span class="muted">None active</span>{% endfor %}
         </td>
         <td class="progress-cell">
           {% if s.total %}
@@ -101,7 +106,9 @@
 {% else %}
 <div class="panel empty">
   {% if q or track_id %}
-    <p>No learners match your filters. <a href="/app/learners">Reset filters</a></p>
+    <p>No learners match your filters. <a href="/app/learners{{ '?show=archived' if show == 'archived' }}">Reset filters</a></p>
+  {% elif show == "archived" %}
+    <p>No archived learners.</p>
   {% else %}
     <h2>No learners yet</h2>
     <p>Add your first learner to start tracking attendance and progress.</p>

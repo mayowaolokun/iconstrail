@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import DateTime, ForeignKey, String, Text, UniqueConstraint, func
+from sqlalchemy import DateTime, ForeignKey, String, Text, UniqueConstraint, func, true
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
@@ -48,6 +48,7 @@ class User(Base):
 
 
 class Track(Base):
+    """Shown to people as a 'Course'."""
     __tablename__ = "tracks"
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -126,10 +127,14 @@ class Enrolment(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     learner_id: Mapped[int] = mapped_column(ForeignKey("learners.id"), index=True)
     track_id: Mapped[int] = mapped_column(ForeignKey("tracks.id"), index=True)
+    # active, completed, transferred or withdrawn. Enrolments are never deleted.
     status: Mapped[str] = mapped_column(String(20), default="active")
     enrolled_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
+    ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    end_note: Mapped[str | None] = mapped_column(String(500))
+    ended_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
 
     learner: Mapped["Learner"] = relationship(back_populates="enrolments")
     track: Mapped["Track"] = relationship(back_populates="enrolments")
@@ -183,6 +188,8 @@ class Milestone(Base):
     track_id: Mapped[int] = mapped_column(ForeignKey("tracks.id"), index=True)
     title: Mapped[str] = mapped_column(String(200))
     position: Mapped[int] = mapped_column(default=1)
+    # Retired milestones are hidden from checklists but keep their past achievements
+    is_active: Mapped[bool] = mapped_column(default=True, server_default=true())
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
@@ -226,3 +233,26 @@ class Invitation(Base):
 
     organisation: Mapped["Organisation"] = relationship()
     invited_by: Mapped["User | None"] = relationship()
+
+
+class ActivityLog(Base):
+    """A permanent record of who changed what, and when."""
+    __tablename__ = "activity_log"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    organisation_id: Mapped[int] = mapped_column(
+        ForeignKey("organisations.id"), index=True
+    )
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    learner_id: Mapped[int | None] = mapped_column(ForeignKey("learners.id"), index=True)
+    # If a course is deleted, its log entries stay; this link just becomes empty
+    track_id: Mapped[int | None] = mapped_column(
+        ForeignKey("tracks.id", ondelete="SET NULL"), index=True
+    )
+    action: Mapped[str] = mapped_column(String(50))
+    summary: Mapped[str] = mapped_column(String(500))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), index=True
+    )
+
+    user: Mapped["User | None"] = relationship()

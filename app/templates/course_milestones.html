@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+{% from "_macros.html" import error_summary %}
+{% set field_errors = dict(errors) %}
+
+{% block title %}Milestones · {{ course.name }}{% endblock %}
+
+{% block content %}
+<p><a href="/app/courses/{{ course.id }}">← Back to {{ course.name }}</a></p>
+
+<h1>Manage milestones</h1>
+<p class="lead">{{ course.name }} · {{ milestones|length }} of {{ max_milestones }} milestones</p>
+
+{% if message %}<div class="notice" role="status"><p>{{ message }}</p></div>{% endif %}
+{% if error %}<div class="error-summary" role="alert"><p>{{ error }}</p></div>{% endif %}
+
+<section class="panel" aria-labelledby="current-title">
+  <h2 id="current-title">Current milestones</h2>
+  {% if milestones %}
+  <p class="hint">Rename a milestone by editing its name and selecting Save. Past achievements stay attached when you rename or reorder.</p>
+  <div class="table-wrap" role="region" aria-labelledby="current-title" tabindex="0">
+    <table class="table register milestone-table">
+      <thead>
+        <tr>
+          <th scope="col" class="num">Step</th>
+          <th scope="col">Milestone</th>
+          <th scope="col" class="num">Achieved</th>
+          <th scope="col">Order</th>
+          <th scope="col">Remove</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for m in milestones %}
+        <tr id="m{{ m.id }}">
+          <td class="num">{{ loop.index }}</td>
+          <td>
+            <form class="inline-form" method="post" action="/app/courses/{{ course.id }}/milestones/{{ m.id }}/rename">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token(request) }}">
+              <label for="title-{{ m.id }}" class="visually-hidden">Name of step {{ loop.index }}</label>
+              <input id="title-{{ m.id }}" name="title" type="text" value="{{ m.title }}" maxlength="200" required>
+              <button class="btn btn-ghost btn-small" type="submit">Save<span class="visually-hidden"> step {{ loop.index }}</span></button>
+            </form>
+          </td>
+          <td class="num">{{ achieved.get(m.id, 0) }}</td>
+          <td class="nowrap">
+            <form class="move-form" method="post" action="/app/courses/{{ course.id }}/milestones/{{ m.id }}/move">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token(request) }}">
+              <button class="icon-btn" type="submit" name="direction" value="up" {% if loop.first %}disabled{% endif %}>
+                <span aria-hidden="true">↑</span><span class="visually-hidden">Move step {{ loop.index }} up</span>
+              </button>
+              <button class="icon-btn" type="submit" name="direction" value="down" {% if loop.last %}disabled{% endif %}>
+                <span aria-hidden="true">↓</span><span class="visually-hidden">Move step {{ loop.index }} down</span>
+              </button>
+            </form>
+          </td>
+          <td>
+            <a href="/app/courses/{{ course.id }}/milestones/{{ m.id }}/remove">Remove<span class="visually-hidden"> {{ m.title }}</span></a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+    <p>This course has no milestones yet. Add some below.</p>
+  {% endif %}
+</section>
+
+<section class="panel" aria-labelledby="add-title">
+  <h2 id="add-title">Add milestones</h2>
+  {{ error_summary(errors) }}
+  <form method="post" action="/app/courses/{{ course.id }}/milestones" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token(request) }}">
+    <div class="field{% if field_errors.get('milestones') %} field-has-error{% endif %}">
+      <label for="milestones">New milestones</label>
+      <p class="hint" id="milestones-hint">One per line. They're added after the current last step, and you can reorder them afterwards.</p>
+      {% if field_errors.get('milestones') %}<p class="field-error" id="milestones-error"><span class="visually-hidden">Error: </span>{{ field_errors['milestones'] }}</p>{% endif %}
+      <textarea id="milestones" name="milestones" rows="4"
+        aria-describedby="milestones-hint{% if field_errors.get('milestones') %} milestones-error{% endif %}"
+        {% if field_errors.get('milestones') %}aria-invalid="true"{% endif %}>{{ values.get('milestones', '') }}</textarea>
+    </div>
+    <button class="btn btn-primary" type="submit">Add milestones</button>
+  </form>
+</section>
+
+{% if retired %}
+<section class="panel" aria-labelledby="retired-title">
+  <h2 id="retired-title">Retired milestones</h2>
+  <p class="hint">Hidden from checklists and progress. Learners who achieved them keep them in their history.</p>
+  <div class="table-wrap" role="region" aria-labelledby="retired-title" tabindex="0">
+    <table class="table register">
+      <thead><tr><th scope="col">Milestone</th><th scope="col" class="num">Achieved</th><th scope="col">Restore</th></tr></thead>
+      <tbody>
+        {% for m in retired %}
+        <tr>
+          <th scope="row" class="name-cell">{{ m.title }}</th>
+          <td class="num">{{ achieved.get(m.id, 0) }}</td>
+          <td>
+            <form method="post" action="/app/courses/{{ course.id }}/milestones/{{ m.id }}/restore">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token(request) }}">
+              <button class="btn btn-ghost btn-small" type="submit">Restore<span class="visually-hidden"> {{ m.title }}</span></button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% from "_macros.html" import field, error_summary %}
+{% set field_errors = dict(errors) %}
+
+{% block title %}Edit {{ learner.display_name }}{% endblock %}
+
+{% block content %}
+<p><a href="/app/learners/{{ learner.id }}">← Back to {{ learner.display_name }}</a></p>
+
+<div class="auth-card form-card">
+  <h1>Edit learner details</h1>
+  <p class="lead">Correct spellings, add a nickname or set the age band. Every change is recorded in the timeline.</p>
+
+  {{ error_summary(errors) }}
+
+  <form method="post" action="/app/learners/{{ learner.id }}/edit" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token(request) }}">
+
+    <div class="name-grid">
+      {{ field("last_name", "Last name (optional)", values, field_errors, autocomplete="off") }}
+      {{ field("first_name", "First name", values, field_errors, autocomplete="off") }}
+    </div>
+    {{ field("nickname", "Nickname (optional)", values, field_errors, autocomplete="off") }}
+
+    <fieldset class="field" id="name-choice">
+      <legend>Which name should IconsTrail show?</legend>
+      <p class="hint">Used when both a full name and a nickname are entered. Both are kept.</p>
+      <label class="radio"><input type="radio" name="name_preference" value="full" {% if values.get("name_preference", "full") == "full" %}checked{% endif %}> <span>Full name</span></label>
+      <label class="radio"><input type="radio" name="name_preference" value="nickname" {% if values.get("name_preference") == "nickname" %}checked{% endif %}> <span>Nickname</span></label>
+    </fieldset>
+
+    <div class="field{% if field_errors.get('age_band') %} field-has-error{% endif %}">
+      <label for="age_band">Age band</label>
+      {% if field_errors.get('age_band') %}<p class="field-error" id="age_band-error"><span class="visually-hidden">Error: </span>{{ field_errors['age_band'] }}</p>{% endif %}
+      <select id="age_band" name="age_band" {% if field_errors.get('age_band') %}aria-invalid="true" aria-describedby="age_band-error"{% endif %}>
+        <option value="">Not set</option>
+        {% for code, label in age_bands.items() %}
+        <option value="{{ code }}" {% if values.get('age_band') == code %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <div class="form-actions">
+      <button class="btn btn-primary" type="submit">Save changes</button>
+      <a href="/app/learners/{{ learner.id }}">Cancel</a>
+    </div>
+  </form>
+</div>
+
+<script>
+  (() => {
+    const first = document.getElementById("first_name");
+    const nick = document.getElementById("nickname");
+    const choice = document.getElementById("name-choice");
+    const update = () => { choice.hidden = !(first.value.trim() && nick.value.trim()); };
+    first.addEventListener("input", update);
+    nick.addEventListener("input", update);
+    update();
+  })();
+</script>
+{% endblock %}

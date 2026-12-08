@@ -1,0 +1,192 @@
+{% extends "base.html" %}
+
+{% block title %}{{ learner.display_name }}{% endblock %}
+
+{% block content %}
+<p class="no-print"><a href="/app/learners">← Back to learners</a></p>
+
+<div class="page-head">
+  <div class="profile-head">
+    <div class="avatar avatar-lg" aria-hidden="true">{{ learner.display_name[:1]|upper }}</div>
+    <div>
+      <h1>{{ learner.display_name }}
+        {% if not learner.is_active %}<span class="pill pill-archived">Archived</span>{% endif %}
+      </h1>
+      <p class="lead">
+        {% if learner.other_name %}Also known as {{ learner.other_name }} · {% endif %}{{ age_band_label(learner.age_band) or "Age band not set" }}
+      </p>
+    </div>
+  </div>
+  <div class="head-actions no-print">
+    <button class="btn btn-ghost" type="button" onclick="window.print()">Print</button>
+  </div>
+</div>
+
+{% if message %}<div class="notice no-print" role="status"><p>{{ message }}</p></div>{% endif %}
+{% if error %}<div class="error-summary no-print" role="alert"><p>{{ error }}</p></div>{% endif %}
+
+{% if user.role == "admin" %}
+<div class="action-bar no-print" role="group" aria-label="Learner actions">
+  <a class="btn btn-ghost btn-small" href="/app/learners/{{ learner.id }}/edit">Edit details</a>
+  {% if learner.is_active %}
+    <a class="btn btn-ghost btn-small" href="/app/learners/{{ learner.id }}/archive">Archive</a>
+  {% else %}
+    <form method="post" action="/app/learners/{{ learner.id }}/restore">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token(request) }}">
+      <button class="btn btn-ghost btn-small" type="submit">Restore</button>
+    </form>
+  {% endif %}
+</div>
+{% endif %}
+
+<p class="print-only print-meta">{{ user.organisation.name }} · Printed {{ uk_now() }}</p>
+
+<ul class="stat-row">
+  <li><span class="stat-value">{{ active_count }}</span><span class="stat-label">Active courses</span></li>
+  <li><span class="stat-value">{{ completed_count }}</span><span class="stat-label">Completed courses</span></li>
+  <li><span class="stat-value">{{ sessions_attended }}</span><span class="stat-label">Sessions attended</span></li>
+  <li><span class="stat-value">{{ learner.joined_at | uk_date }}</span><span class="stat-label">Joined</span></li>
+</ul>
+
+<div class="profile-grid">
+  <section class="panel" aria-labelledby="details-title">
+    <h2 id="details-title">Details</h2>
+    <dl class="detail-list">
+      <dt>Last name</dt><dd>{{ learner.last_name or "Not given" }}</dd>
+      <dt>First name</dt><dd>{{ learner.first_name or "Not given" }}</dd>
+      <dt>Nickname</dt><dd>{{ learner.nickname or "Not given" }}</dd>
+      <dt>Name shown</dt><dd>{{ learner.display_name }}</dd>
+      <dt>Age band</dt>
+      <dd>
+        {{ age_band_label(learner.age_band) or "Not set" }}
+        {% if not learner.age_band and user.role == "admin" %}
+          · <a class="no-print" href="/app/learners/{{ learner.id }}/edit#age_band">Add age band</a>
+        {% endif %}
+      </dd>
+    </dl>
+  </section>
+
+  {% if learner.is_active %}
+  <section class="panel no-print" aria-labelledby="enrol-title">
+    <h2 id="enrol-title">Enrol on a course</h2>
+    {% if available %}
+    <form method="post" action="/app/learners/{{ learner.id }}/enrol">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token(request) }}">
+      <div class="field">
+        <label for="track_id">Course</label>
+        <select id="track_id" name="track_id" required>
+          <option value="">Choose a course</option>
+          {% for t in available %}<option value="{{ t.id }}">{{ t.name }}</option>{% endfor %}
+        </select>
+      </div>
+      <button class="btn btn-primary" type="submit">Enrol</button>
+    </form>
+    {% else %}
+      <p class="muted">{{ learner.display_name }} is on every active course, or there are no other courses yet.</p>
+    {% endif %}
+  </section>
+  {% endif %}
+</div>
+
+<section class="panel" aria-labelledby="courses-title">
+  <h2 id="courses-title">{{ learner.display_name }}'s trail</h2>
+
+  {% for c in courses %}
+  {% set e = c.enrolment %}
+  {% set editable = learner.is_active and e.status == "active" %}
+  <article class="course-block" id="course-{{ c.course.id }}" aria-labelledby="course-title-{{ e.id }}">
+    <header class="course-block-head">
+      <div>
+        <h3 id="course-title-{{ e.id }}"><a href="/app/courses/{{ c.course.id }}">{{ c.course.name }}</a></h3>
+        <p class="small">
+          Enrolled {{ e.enrolled_at | uk_date }}
+          {% if e.ended_at %} · {{ enrolment_status(e.status) }} {{ e.ended_at | uk_date }}{% endif %}
+          {% if e.end_note %} · {{ e.end_note }}{% endif %}
+        </p>
+      </div>
+      <span class="pill pill-{{ e.status }}">{{ enrolment_status(e.status) }}</span>
+    </header>
+
+    {% if c.total %}
+    <div class="trail-summary">
+      <div class="trail-dots" aria-hidden="true">
+        {% for m in c.milestones %}
+          {% set size = 10 + (loop.index0 * 12 / ((c.total - 1) or 1))|round|int %}
+          <span class="{{ 'is-done' if m.id in done }}" style="width: {{ size }}px; height: {{ size }}px"></span>
+        {% endfor %}
+      </div>
+      <p class="progress-text"><strong>{{ c.done_count }} of {{ c.total }}</strong> milestones · {{ c.percent }}%</p>
+    </div>
+
+    {% if editable %}
+    <ol class="checklist" aria-label="Milestones for {{ c.course.name }}">
+      {% for m in c.milestones %}
+      {% set got = m.id in done %}
+      <li>
+        <form method="post" action="/app/learners/{{ learner.id }}/milestones/{{ m.id }}/toggle">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token(request) }}">
+          <button type="submit" class="tick{% if got %} is-done{% endif %}" aria-pressed="{{ 'true' if got else 'false' }}">
+            <span class="tick-box" aria-hidden="true">{% if got %}✓{% endif %}</span>
+            <span class="tick-label"><span class="tick-step">Step {{ loop.index }}</span>{{ m.title }}</span>
+          </button>
+        </form>
+        {% if got %}<span class="small tick-date">Achieved {{ done[m.id].completed_at | uk_date }}</span>{% endif %}
+      </li>
+      {% endfor %}
+    </ol>
+    {% else %}
+    <details class="past-milestones">
+      <summary>Milestones achieved ({{ c.done_count }})</summary>
+      <ul>
+        {% for m in c.milestones if m.id in done %}
+          <li>{{ m.title }} · {{ done[m.id].completed_at | uk_date }}</li>
+        {% else %}
+          <li class="muted">None recorded</li>
+        {% endfor %}
+      </ul>
+    </details>
+    {% endif %}
+    {% else %}
+      <p class="muted">This course has no milestones yet.</p>
+    {% endif %}
+
+    {% if c.retired_achieved %}
+      <p class="small">Also achieved (since retired): {{ c.retired_achieved|map(attribute="title")|join(", ") }}</p>
+    {% endif %}
+
+    <div class="course-actions no-print">
+      {% if editable %}
+        <a class="btn btn-ghost btn-small" href="/app/learners/{{ learner.id }}/enrolments/{{ e.id }}/complete">Mark completed</a>
+        {% if user.role == "admin" %}
+          <a class="btn btn-ghost btn-small" href="/app/learners/{{ learner.id }}/enrolments/{{ e.id }}/transfer">Transfer</a>
+          <a class="btn btn-ghost btn-small" href="/app/learners/{{ learner.id }}/enrolments/{{ e.id }}/withdraw">Withdraw</a>
+        {% endif %}
+      {% elif user.role == "admin" and learner.is_active and e.status != "active" and c.course.is_active %}
+        <form method="post" action="/app/learners/{{ learner.id }}/enrolments/{{ e.id }}/reactivate">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token(request) }}">
+          <button class="btn btn-ghost btn-small" type="submit">Re-enrol<span class="visually-hidden"> on {{ c.course.name }}</span></button>
+        </form>
+      {% endif %}
+    </div>
+  </article>
+  {% else %}
+    <p>{{ learner.display_name }} isn't enrolled on any courses yet.{% if learner.is_active %} Use <strong>Enrol on a course</strong> above.{% endif %}</p>
+  {% endfor %}
+</section>
+
+<section class="panel" aria-labelledby="timeline-title">
+  <h2 id="timeline-title">Timeline</h2>
+  {% if activity %}
+  <ol class="timeline">
+    {% for entry, who in activity %}
+    <li>
+      <span class="timeline-text">{{ entry.summary }}</span>
+      <span class="small">{{ who.full_name if who else "System" }} · <time datetime="{{ entry.created_at.isoformat() }}">{{ entry.created_at | uk_datetime }}</time></span>
+    </li>
+    {% endfor %}
+  </ol>
+  {% else %}
+    <p class="muted">No changes recorded yet. Changes from now on will appear here.</p>
+  {% endif %}
+</section>
+{% endblock %}
