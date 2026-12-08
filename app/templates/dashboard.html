@@ -1,0 +1,300 @@
+{% extends "base.html" %}
+
+{% block title %}Impact dashboard{% endblock %}
+
+{% macro kpi(label, value, ch=None, suffix="", hint=None) %}
+<li class="kpi">
+  <span class="kpi-label">{{ label }}</span>
+  <span class="kpi-value">{{ value if value is not none else "–" }}{% if value is not none %}{{ suffix }}{% endif %}</span>
+  {% if ch %}
+    <span class="kpi-change kpi-{{ ch.direction }}">
+      <span aria-hidden="true">{{ "▲" if ch.direction == "up" else "▼" if ch.direction == "down" else "●" }}</span>
+      <span class="visually-hidden">{{ "Up" if ch.direction == "up" else "Down" if ch.direction == "down" else "No change" }}</span>
+      {{ ch.text }} <span class="muted">vs previous period</span>
+    </span>
+  {% endif %}
+  {% if hint %}<span class="kpi-hint">{{ hint }}</span>{% endif %}
+</li>
+{% endmacro %}
+
+{% block content %}
+{% set k = data.kpis %}
+<p class="no-print"><a href="/app">← Back to home</a></p>
+
+<div class="page-head">
+  <div>
+    <h1>Impact dashboard</h1>
+    <p class="lead">
+      {{ user.organisation.name }} · {{ start.strftime("%d %b %Y") }} to {{ end.strftime("%d %b %Y") }}
+      {% if course %} · {{ course.name }}{% endif %}
+    </p>
+  </div>
+    <div class="head-actions no-print">
+    <button class="btn btn-ghost" type="button" onclick="window.print()">Print dashboard</button>
+    <a class="btn btn-primary"
+       href="/app/dashboard/report.pdf?preset={{ preset }}&start={{ start.isoformat() }}&end={{ end.isoformat() }}{{ '&track=' ~ course.id if course }}">
+      Download PDF report
+    </a>
+  </div>
+</div>
+
+<form class="filters dash-filters no-print" method="get" action="/app/dashboard" aria-label="Dashboard period and course">
+  <div class="field">
+    <label for="preset">Period</label>
+    <select id="preset" name="preset">
+      {% for key, label in presets.items() %}
+      <option value="{{ key }}" {% if key == preset %}selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="field custom-dates">
+    <label for="start">From</label>
+    <input id="start" name="start" type="date" value="{{ start.isoformat() }}">
+  </div>
+  <div class="field custom-dates">
+    <label for="end">To</label>
+    <input id="end" name="end" type="date" value="{{ end.isoformat() }}">
+  </div>
+  <div class="field">
+    <label for="track">Course</label>
+    <select id="track" name="track">
+      <option value="">All courses</option>
+      {% for t in tracks %}
+      <option value="{{ t.id }}" {% if course and t.id == course.id %}selected{% endif %}>{{ t.name }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="filter-actions">
+    <button class="btn btn-primary" type="submit">Update</button>
+  </div>
+</form>
+
+{% if range_error %}<div class="error-summary no-print" role="alert"><p>{{ range_error }} Showing the last 3 months instead.</p></div>{% endif %}
+
+<p class="print-only print-meta">
+  Printed {{ uk_now() }} · Compared with {{ prev_start.strftime("%d %b %Y") }} to {{ prev_end.strftime("%d %b %Y") }}
+</p>
+
+<section aria-labelledby="headline-title">
+  <h2 id="headline-title" class="visually-hidden">Headline figures</h2>
+  <ul class="kpi-grid">
+    {{ kpi("Active learners", k.active_learners, changes.active_learners, hint="Attended at least one session") }}
+    {{ kpi("Sessions held", k.sessions_held, hint="Cancelled sessions excluded") }}
+    {{ kpi("Check-ins", k.check_ins, changes.check_ins, hint="Present plus late") }}
+    {{ kpi("Attendance rate", k.attendance_rate, changes.attendance_rate, "%", hint="Of the marks taken") }}
+    {{ kpi("New enrolments" if course else "New learners", k.new_learners, changes.new_learners) }}
+    {{ kpi("Milestones achieved", k.milestones, changes.milestones) }}
+    {{ kpi("Courses completed", k.completed) }}
+    {{ kpi("Returning learners", k.returning_rate, None, "%", hint="Came to 2 or more sessions") }}
+  </ul>
+</section>
+
+{% if k.sessions_held == 0 and k.milestones == 0 and k.new_learners == 0 %}
+<div class="panel empty">
+  <h2>No activity in this period yet</h2>
+  <p>Take a register or tick some milestones, or choose a longer period.</p>
+</div>
+{% else %}
+
+<div class="chart-grid">
+  <section class="panel chart-panel" aria-labelledby="monthly-title">
+    <h2 id="monthly-title">Month by month</h2>
+    <p class="small">Check-ins and active learners each month.</p>
+    <div class="chart-box"><canvas id="chart-monthly" role="img" aria-label="Bar and line chart of check-ins and active learners by month. The data table below has the figures."></canvas></div>
+    <details class="data-table">
+      <summary>Show data</summary>
+      <table class="table">
+        <thead><tr><th scope="col">Month</th><th scope="col" class="num">Check-ins</th><th scope="col" class="num">Active learners</th></tr></thead>
+        <tbody>{% for m in data.months %}<tr><th scope="row">{{ m.label }}</th><td class="num">{{ m.check_ins }}</td><td class="num">{{ m.active }}</td></tr>{% endfor %}</tbody>
+      </table>
+    </details>
+  </section>
+
+  <section class="panel chart-panel" aria-labelledby="growth-title">
+    <h2 id="growth-title">Growth</h2>
+    <p class="small">{{ "New enrolments" if course else "New learners" }} and milestones achieved each month.</p>
+    <div class="chart-box"><canvas id="chart-growth" role="img" aria-label="Line chart of new learners and milestones by month. The data table below has the figures."></canvas></div>
+    <details class="data-table">
+      <summary>Show data</summary>
+      <table class="table">
+        <thead><tr><th scope="col">Month</th><th scope="col" class="num">{{ "New enrolments" if course else "New learners" }}</th><th scope="col" class="num">Milestones</th></tr></thead>
+        <tbody>{% for m in data.months %}<tr><th scope="row">{{ m.label }}</th><td class="num">{{ m.new }}</td><td class="num">{{ m.milestones }}</td></tr>{% endfor %}</tbody>
+      </table>
+    </details>
+  </section>
+
+  <section class="panel chart-panel chart-wide" aria-labelledby="bands-title">
+    <h2 id="bands-title">Age bands</h2>
+    <p class="small">Active learners in each band, with their attendance rate and average progress on current courses.</p>
+    <div class="chart-box"><canvas id="chart-bands" role="img" aria-label="Bar chart of active learners, attendance rate and progress by age band. The data table below has the figures."></canvas></div>
+    <details class="data-table" open>
+      <summary>Show data</summary>
+      <table class="table">
+        <thead><tr><th scope="col">Age band</th><th scope="col" class="num">Active learners</th><th scope="col" class="num">Attendance rate</th><th scope="col" class="num">Average progress</th></tr></thead>
+        <tbody>
+          {% for b in data.bands %}
+          <tr>
+            <th scope="row">{{ b.label }}</th>
+            <td class="num">{{ b.learners }}</td>
+            <td class="num">{{ b.attendance_rate ~ "%" if b.attendance_rate is not none else "–" }}</td>
+            <td class="num">{{ b.progress ~ "%" if b.progress is not none else "–" }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </details>
+  </section>
+
+  <section class="panel chart-panel" aria-labelledby="outcomes-title">
+    <h2 id="outcomes-title">Enrolment outcomes</h2>
+    <p class="small">Courses completed, transfers and withdrawals in this period.</p>
+    <div class="chart-box chart-box-small"><canvas id="chart-outcomes" role="img" aria-label="Bar chart of completed, transferred and withdrawn enrolments. The data table below has the figures."></canvas></div>
+    <details class="data-table">
+      <summary>Show data</summary>
+      <table class="table">
+        <tbody>
+          <tr><th scope="row">Completed</th><td class="num">{{ data.outcomes.completed }}</td></tr>
+          <tr><th scope="row">Transferred</th><td class="num">{{ data.outcomes.transferred }}</td></tr>
+          <tr><th scope="row">Withdrawn</th><td class="num">{{ data.outcomes.withdrawn }}</td></tr>
+        </tbody>
+      </table>
+    </details>
+  </section>
+
+  <section class="panel chart-panel" aria-labelledby="marks-title">
+    <h2 id="marks-title">Register marks</h2>
+    <p class="small">All marks taken at sessions held in this period.</p>
+    <ul class="count-chips">
+      <li class="chip-present"><strong>{{ k.present }}</strong> present</li>
+      <li class="chip-late"><strong>{{ k.late }}</strong> late</li>
+      <li class="chip-absent"><strong>{{ k.absent }}</strong> absent</li>
+    </ul>
+    <p class="small">The attendance rate counts present and late as attended. Learners with no mark aren't counted, so complete each register for the most accurate rate.</p>
+  </section>
+</div>
+{% endif %}
+
+<section class="panel" aria-labelledby="courses-title">
+  <h2 id="courses-title">Courses</h2>
+  {% if data.courses %}
+  <div class="table-wrap" role="region" aria-labelledby="courses-title" tabindex="0">
+    <table class="table register">
+      <thead>
+        <tr>
+          <th scope="col" class="num">No.</th>
+          <th scope="col">Course</th>
+          <th scope="col" class="num">Active learners</th>
+          <th scope="col" class="num">Sessions held</th>
+          <th scope="col" class="num">Check-ins</th>
+          <th scope="col" class="num">Attendance rate</th>
+          <th scope="col" class="num">Milestones</th>
+          <th scope="col" class="num">Completed</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for c in data.courses %}
+        <tr>
+          <td class="num">{{ loop.index }}</td>
+          <th scope="row" class="name-cell"><a href="/app/courses/{{ c.id }}">{{ c.name }}</a></th>
+          <td class="num">{{ c.active_learners }}</td>
+          <td class="num">{{ c.sessions }}</td>
+          <td class="num">{{ c.check_ins }}</td>
+          <td class="num">{{ c.attendance_rate ~ "%" if c.attendance_rate is not none else "–" }}</td>
+          <td class="num">{{ c.milestones }}</td>
+          <td class="num">{{ c.completed }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+    <p class="muted">No courses yet.</p>
+  {% endif %}
+</section>
+
+<script type="application/json" id="dash-data">{{ chart_data | tojson }}</script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>
+  (() => {
+    // Show the date pickers only for a custom range
+    const preset = document.getElementById("preset");
+    const showDates = () => document.querySelectorAll(".custom-dates")
+      .forEach((el) => (el.hidden = preset.value !== "custom"));
+    preset.addEventListener("change", showDates);
+    showDates();
+
+    if (!window.Chart) return;  // the tables still show every figure if the CDN can't be reached
+    const d = JSON.parse(document.getElementById("dash-data").textContent);
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    Chart.defaults.font.family = getComputedStyle(document.body).fontFamily;
+    Chart.defaults.color = "#3B4A55";
+    Chart.defaults.animation = reduceMotion ? false : { duration: 500 };
+    Chart.defaults.maintainAspectRatio = false;
+    Chart.defaults.plugins.legend.position = "bottom";
+
+    const JADE = "#12854F", BLUE = "#1F6FC5", AMBER = "#B26B00", PURPLE = "#6E44E0", RED = "#B3261E";
+    const intAxis = { beginAtZero: true, ticks: { precision: 0 } };
+    const pctAxis = { beginAtZero: true, max: 100, ticks: { callback: (v) => v + "%" } };
+    const charts = [];
+
+    const el = (id) => document.getElementById(id);
+    if (el("chart-monthly")) charts.push(new Chart(el("chart-monthly"), {
+      data: {
+        labels: d.months,
+        datasets: [
+          { type: "bar", label: "Check-ins", data: d.check_ins, backgroundColor: JADE, borderRadius: 4, order: 2 },
+          { type: "line", label: "Active learners", data: d.active, borderColor: BLUE, backgroundColor: BLUE,
+            pointRadius: 4, pointStyle: "rectRot", tension: 0.3, order: 1 },
+        ],
+      },
+      options: { scales: { y: intAxis } },
+    }));
+
+    if (el("chart-growth")) charts.push(new Chart(el("chart-growth"), {
+      type: "line",
+      data: {
+        labels: d.months,
+        datasets: [
+          { label: "New learners", data: d.new, borderColor: PURPLE, backgroundColor: PURPLE, pointRadius: 4, tension: 0.3 },
+          { label: "Milestones achieved", data: d.milestones, borderColor: AMBER, backgroundColor: AMBER,
+            pointRadius: 4, pointStyle: "triangle", borderDash: [6, 4], tension: 0.3 },
+        ],
+      },
+      options: { scales: { y: intAxis } },
+    }));
+
+    if (el("chart-bands")) charts.push(new Chart(el("chart-bands"), {
+      data: {
+        labels: d.bands,
+        datasets: [
+          { type: "bar", label: "Active learners", data: d.band_learners, backgroundColor: JADE, borderRadius: 4, yAxisID: "y" },
+          { type: "line", label: "Attendance rate %", data: d.band_attendance, borderColor: BLUE, backgroundColor: BLUE,
+            pointRadius: 5, showLine: false, yAxisID: "pct" },
+          { type: "line", label: "Average progress %", data: d.band_progress, borderColor: AMBER, backgroundColor: AMBER,
+            pointRadius: 5, pointStyle: "triangle", showLine: false, yAxisID: "pct" },
+        ],
+      },
+      options: {
+        scales: {
+          y: { ...intAxis, position: "left", title: { display: true, text: "Learners" } },
+          pct: { ...pctAxis, position: "right", grid: { drawOnChartArea: false }, title: { display: true, text: "Percent" } },
+        },
+      },
+    }));
+
+    if (el("chart-outcomes")) charts.push(new Chart(el("chart-outcomes"), {
+      type: "bar",
+      data: {
+        labels: ["Completed", "Transferred", "Withdrawn"],
+        datasets: [{ label: "Enrolments", data: d.outcomes, backgroundColor: [JADE, AMBER, RED], borderRadius: 4 }],
+      },
+      options: { indexAxis: "y", plugins: { legend: { display: false } }, scales: { x: intAxis } },
+    }));
+
+    // Redraw at the right size for paper
+    window.addEventListener("beforeprint", () => charts.forEach((c) => c.resize()));
+    window.addEventListener("afterprint", () => charts.forEach((c) => c.resize()));
+  })();
+</script>
+{% endblock %}

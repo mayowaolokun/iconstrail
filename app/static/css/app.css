@@ -660,3 +660,56 @@ fieldset.field legend { font-weight: 600; margin-bottom: 0.5rem; }
 .qr-countdown.is-ending .qr-clock { color: #7A4B00; }
 .qr-countdown.is-closed { background: #FBEAE9; }
 .qr-countdown.is-closed .qr-clock { color: #8C1D17; }
+
+
+/* ---------- Impact dashboard ---------- */
+.dash-filters .field { min-width: 10rem; }
+
+.kpi-grid {
+  list-style: none; padding: 0; margin: 0 0 1.5rem;
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem;
+}
+.kpi {
+  display: flex; flex-direction: column; gap: 0.125rem;
+  background: var(--it-surface); border: 1px solid #DDE2E5; border-radius: 1rem; padding: 1rem 1.25rem;
+}
+.kpi-label { font-size: 0.875rem; font-weight: 600; color: #3B4A55; }
+.kpi-value { font-size: 2rem; font-weight: 700; line-height: 1.2; color: var(--it-ink); font-variant-numeric: tabular-nums; }
+.kpi-change { font-size: 0.8125rem; font-weight: 600; }
+.kpi-change .muted { font-weight: 400; font-size: 0.8125rem; }
+.kpi-up { color: #0B5E37; }
+.kpi-down { color: #8C1D17; }
+.kpi-same { color: #3B4A55; }
+.kpi-hint { font-size: 0.8125rem; color: #5A6872; }
+
+.chart-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem; margin-bottom: 1.5rem; }
+.chart-grid .panel { margin-bottom: 0; }
+.chart-wide { grid-column: 1 / -1; }
+.chart-panel h2 { margin-bottom: 0.25rem; }
+.chart-box { position: relative; height: 280px; margin: 0.75rem 0; }
+.chart-box-small { height: 180px; }
+.data-table summary { cursor: pointer; font-weight: 600; color: var(--it-jade); padding: 0.25rem 0; }
+.data-table table { margin-top: 0.5rem; font-size: 0.9375rem; }
+
+@media (max-width: 1000px) {
+  .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 720px) {
+  .chart-grid { grid-template-columns: 1fr; }
+  .chart-box { height: 240px; }
+  .kpi-value { font-size: 1.625rem; }
+}
+@media (max-width: 420px) {
+  .kpi-grid { grid-template-columns: 1fr; }
+}
+
+@media print {
+  .kpi-grid { grid-template-columns: repeat(4, 1fr); gap: 3mm; }
+  .kpi { padding: 2mm 3mm; border: 1px solid #999; break-inside: avoid; }
+  .kpi-value { font-size: 16pt; }
+  .chart-grid { grid-template-columns: 1fr 1fr; gap: 4mm; }
+  .chart-panel { break-inside: avoid; border: 1px solid #999; }
+  .chart-box { height: 60mm; }
+  .data-table summary { display: none; }
+  .data-table:not([open]) > *:not(summary) { display: block; }
+}
