@@ -15,21 +15,39 @@
     <p class="qr-sub">{{ s.starts_at | uk_day }} · {{ s.starts_at | uk_time }}</p>
     <div class="qr-big" role="img" aria-label="QR code to check in to {{ s.title }}">{{ qr | safe }}</div>
     <p class="qr-instructions">Scan with your phone camera, then tap your name.</p>
-    <p class="qr-timer" id="qr-timer" data-expires="{{ s.check_in_expires_at.isoformat() }}">
-      Open until {{ s.check_in_expires_at | uk_time }}
-    </p>
+
+    <div class="qr-countdown" data-expires="{{ s.check_in_expires_at.isoformat() }}">
+      <span class="qr-countdown-label">Check-in closes in</span>
+      <span class="qr-clock" id="qr-clock" role="timer" aria-label="Time left to check in">--:--:--</span>
+      <span class="small">Open until {{ s.check_in_expires_at | uk_time }}</span>
+    </div>
+
     <p class="qr-back"><a href="/app/sessions/{{ s.id }}">Back to the register</a></p>
   </main>
   <script>
-    // Count down to when check-in closes, then tell people it has closed
+    // A running digital countdown: 01:00:00, 00:59:59 ... 00:00:00
     (() => {
-      const el = document.getElementById("qr-timer");
-      const expires = new Date(el.dataset.expires);
+      const box = document.querySelector(".qr-countdown");
+      const clock = document.getElementById("qr-clock");
+      const expires = new Date(box.dataset.expires).getTime();
+      const pad = (n) => String(n).padStart(2, "0");
+
       const tick = () => {
-        const mins = Math.round((expires - new Date()) / 60000);
-        if (mins <= 0) { el.textContent = "Check-in has closed"; document.querySelector(".qr-big").style.opacity = 0.15; return; }
-        el.textContent = `Open for another ${mins} minute${mins === 1 ? "" : "s"}`;
-        setTimeout(tick, 30000);
+        const left = Math.max(0, Math.floor((expires - Date.now()) / 1000));
+        const h = Math.floor(left / 3600);
+        const m = Math.floor((left % 3600) / 60);
+        const s = left % 60;
+        clock.textContent = `${pad(h)}:${pad(m)}:${pad(s)}`;
+
+        box.classList.toggle("is-ending", left > 0 && left <= 300);  // last 5 minutes
+        if (left === 0) {
+          box.classList.add("is-closed");
+          box.querySelector(".qr-countdown-label").textContent = "Check-in has closed";
+          document.querySelector(".qr-big").style.opacity = 0.15;
+          return;
+        }
+        // Line up with the next whole second, so the clock never skips or stutters
+        setTimeout(tick, 1000 - (Date.now() % 1000));
       };
       tick();
     })();

@@ -28,7 +28,7 @@ from app.schemas import (
 
 router = APIRouter(prefix="/sessions", tags=["sessions"])
 
-CHECK_IN_HOURS = 3
+CHECK_IN_HOURS = 1
 
 
 def get_org_session(

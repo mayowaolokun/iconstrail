@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#12854F">
+  <title>Check in{% if s %} · {{ s.title }}{% endif %} · IconsTrail</title>
+  <link rel="icon" href="{{ url_for('static', path='brand/favicon.ico') }}" sizes="any">
+  <link rel="stylesheet" href="{{ url_for('static', path='brand/brand.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', path='css/app.css') }}">
+</head>
+<body class="checkin-body">
+  <header class="checkin-top">
+    <img src="{{ url_for('static', path='brand/iconstrail-logo.svg') }}" alt="IconsTrail" width="144" height="40">
+  </header>
+
+  <main id="main" class="checkin-main">
+  {% if state == "closed" %}
+    <h1>Check-in is closed</h1>
+    <p class="lead">This code has expired, or check-in has been closed. Please speak to a member of staff, who can mark you on the register.</p>
+
+  {% else %}
+    <p class="checkin-session">{{ s.title }} · {{ s.starts_at | uk_day }}, {{ s.starts_at | uk_time }}</p>
+
+    {% if state == "done" %}
+      <div class="checkin-done" role="status">
+        <div class="big-tick" aria-hidden="true">✓</div>
+        {% if already %}
+          <h1>You're already checked in, {{ learner.display_name }}</h1>
+          <p class="lead">Recorded as <strong>{{ marks.get(mark.status, mark.status) }}</strong> at {{ when }}. If that's wrong, please speak to a member of staff.</p>
+        {% else %}
+          <h1>Thanks, {{ learner.display_name }}!</h1>
+          <p class="lead">You're checked in as <strong>{{ marks.get(mark.status, mark.status) }}</strong> at {{ when }}.</p>
+        {% endif %}
+        <p><a href="/check-in/{{ token }}?choose=1">Check in someone else</a></p>
+      </div>
+
+    {% elif state == "remembered" %}
+      <h1>Check in as {{ me.display_name }}?</h1>
+      <form method="post" action="/check-in/{{ token }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token(request) }}">
+        <input type="hidden" name="learner_id" value="{{ me.id }}">
+        <input type="hidden" name="remember" value="1">
+        <button class="btn btn-primary btn-block btn-huge" type="submit">Yes, check me in</button>
+      </form>
+      <p class="checkin-switch"><a href="/check-in/{{ token }}?choose=1">Not {{ me.display_name }}? Choose your name</a></p>
+
+    {% else %}
+      <h1>Tap your name</h1>
+      {% if error %}<div class="error-summary" role="alert"><p>{{ error }}</p></div>{% endif %}
+
+      {% if learners %}
+      <div class="field">
+        <label for="find">Find your name</label>
+        <input id="find" type="search" autocomplete="off" inputmode="search">
+      </div>
+
+      <form method="post" action="/check-in/{{ token }}" id="checkin-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token(request) }}">
+        <label class="check remember-me">
+          <input type="checkbox" name="remember" value="1" checked>
+          <span>Remember me on this phone</span>
+        </label>
+        <ul class="name-list" id="name-list">
+          {% for l in learners %}
+          {% set m = marks.get(l.id) %}
+          <li data-name="{{ l.display_name|lower }}">
+            <button class="name-btn" type="submit" name="learner_id" value="{{ l.id }}">
+              <span>{{ l.display_name }}</span>
+              {% if m %}<span class="name-done">Checked in</span>{% endif %}
+            </button>
+          </li>
+          {% endfor %}
+        </ul>
+        <p id="no-match" class="muted" hidden>No names match. Please ask a member of staff.</p>
+      </form>
+      {% else %}
+        <p class="lead">No learners are listed for this session yet. Please speak to a member of staff.</p>
+      {% endif %}
+    {% endif %}
+  {% endif %}
+  </main>
+
+  <script>
+    // Filter the name list as the learner types
+    (() => {
+      const find = document.getElementById("find");
+      if (!find) return;
+      const items = [...document.querySelectorAll("#name-list li")];
+      const none = document.getElementById("no-match");
+      find.addEventListener("input", () => {
+        const q = find.value.trim().toLowerCase();
+        let shown = 0;
+        items.forEach((li) => {
+          const match = !q || li.dataset.name.includes(q);
+          li.hidden = !match;
+          if (match) shown++;
+        });
+        none.hidden = shown > 0;
+      });
+    })();
+  </script>
+</body>
+</html>

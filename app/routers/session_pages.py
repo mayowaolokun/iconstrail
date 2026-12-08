@@ -18,9 +18,10 @@ from app.templating import UK, templates, uk_time
 
 router = APIRouter(prefix="/app/sessions", include_in_schema=False)
 
-CHECK_IN_HOURS = 3
+CHECK_IN_MINUTES = 60
 MAX_REPEAT = 20
 MAX_NOTE = 500
+SHARED_DEVICE_LIMIT = 3  # one phone checking in this many learners gets flagged for staff
 MARKS = {"present": "Present", "late": "Late", "absent": "Absent"}
 METHOD_LABELS = {"qr": "Self check-in", "staff": "Marked by staff", "facilitator": "Marked by staff"}
 STATE_LABELS = {
@@ -106,8 +107,24 @@ def register_rows(db: Session, s: LearningSession) -> list[dict]:
     if extra_ids:
         learners += list(db.scalars(select(Learner).where(Learner.id.in_(extra_ids))))
         learners.sort(key=lambda l: l.display_name.lower())
-    return [{"learner": l, "mark": marks.get(l.id), "expected": l.id in expected_ids} for l in learners]
 
+    # How many learners each phone checked in, so shared phones can be flagged
+    per_phone: dict[str, int] = {}
+    for a in marks.values():
+        if a.method == "qr" and a.device_hash:
+            per_phone[a.device_hash] = per_phone.get(a.device_hash, 0) + 1
+
+    rows = []
+    for l in learners:
+        m = marks.get(l.id)
+        shared = per_phone.get(m.device_hash, 0) if m and m.method == "qr" and m.device_hash else 0
+        rows.append({
+            "learner": l,
+            "mark": m,
+            "expected": l.id in expected_ids,
+            "shared_device": shared if shared >= SHARED_DEVICE_LIMIT else 0,
+        })
+    return rows
 
 def count_marks(rows: list[dict]) -> dict:
     counts = {"present": 0, "late": 0, "absent": 0, "unmarked": 0}
@@ -453,10 +470,10 @@ def check_in_start(request: Request, session_id: int, csrf_token: str = Form("")
 
     import secrets
     s.check_in_token = secrets.token_urlsafe(24)
-    s.check_in_expires_at = utc_now() + timedelta(hours=CHECK_IN_HOURS)
+    s.check_in_expires_at = utc_now() + timedelta(minutes=CHECK_IN_MINUTES)
     log_activity(db, user, "checkin.opened", f"Opened QR check-in for {session_label(s)}", track=s.track)
     db.commit()
-    flash(request, f"Check-in is open for {CHECK_IN_HOURS} hours.")
+    flash(request, "Check-in is open for 1 hour.")
     return redirect(f"/app/sessions/{s.id}")
 
 

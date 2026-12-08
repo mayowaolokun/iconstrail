@@ -55,7 +55,7 @@
       </div>
     </div>
   {% else %}
-    <p>Open check-in to show a QR code. It stays open for 3 hours, or until you close it. Learners without a phone can be marked below.</p>
+    <p>Open check-in to show a QR code. It stays open for 1 hour, or until you close it. Learners without a phone can be marked below.</p>
     <form method="post" action="/app/sessions/{{ s.id }}/check-in/open">
       <input type="hidden" name="csrf_token" value="{{ csrf_token(request) }}">
       <button class="btn btn-primary btn-small" type="submit">Open check-in</button>
@@ -94,6 +94,7 @@
         <a href="/app/learners/{{ l.id }}">{{ l.display_name }}</a>
         {% if not row.expected %}<span class="small"> · no longer on this course</span>{% endif %}
         <span class="reg-meta small">{{ mark_meta(m) }}</span>
+                {% if row.shared_device %}<span class="flag">Check this: one phone checked in {{ row.shared_device }} learners</span>{% endif %}
       </div>
       {% if not s.is_cancelled %}
       <form class="mark-form no-print" method="post" action="/app/sessions/{{ s.id }}/mark">

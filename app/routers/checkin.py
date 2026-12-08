@@ -5,10 +5,12 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.models import Attendance, Enrolment, Learner, LearningSession
+from app.models import Attendance, LearningSession
+from app.routers.session_pages import expected_learners
 from app.schemas import CheckInLearner, CheckInPage, CheckInRequest, CheckInResult
 
-router = APIRouter(prefix="/check-in", tags=["check-in"])
+# The web page lives at /check-in/{token}; this JSON API sits under /api so they never clash
+router = APIRouter(prefix="/api/check-in", tags=["check-in"])
 
 
 def get_open_session(db: Session, token: str) -> LearningSession:
@@ -17,6 +19,7 @@ def get_open_session(db: Session, token: str) -> LearningSession:
     )
     if (
         learning_session is None
+        or learning_session.is_cancelled
         or learning_session.check_in_expires_at is None
         or learning_session.check_in_expires_at < datetime.now(timezone.utc)
     ):
@@ -25,18 +28,6 @@ def get_open_session(db: Session, token: str) -> LearningSession:
             detail="This check-in link is invalid or has expired",
         )
     return learning_session
-
-
-def eligible_learners(db: Session, learning_session: LearningSession) -> list[Learner]:
-    query = select(Learner).where(
-        Learner.organisation_id == learning_session.organisation_id,
-        Learner.is_active.is_(True),
-    )
-    if learning_session.track_id is not None:
-        query = query.join(Enrolment).where(
-            Enrolment.track_id == learning_session.track_id
-        )
-    return list(db.scalars(query.order_by(Learner.display_name)).all())
 
 
 @router.get("/{token}", response_model=CheckInPage)
@@ -53,7 +44,7 @@ def check_in_page(token: str, db: Session = Depends(get_db)):
                 display_name=learner.display_name,
                 checked_in=learner.id in checked_in_ids,
             )
-            for learner in eligible_learners(db, learning_session)
+            for learner in expected_learners(db, learning_session)
         ],
     )
 
@@ -63,11 +54,7 @@ def check_in(token: str, data: CheckInRequest, db: Session = Depends(get_db)):
     learning_session = get_open_session(db, token)
 
     learner = next(
-        (
-            learner
-            for learner in eligible_learners(db, learning_session)
-            if learner.id == data.learner_id
-        ),
+        (l for l in expected_learners(db, learning_session) if l.id == data.learner_id),
         None,
     )
     if learner is None:

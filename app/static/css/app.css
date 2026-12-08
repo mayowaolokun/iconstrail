@@ -608,3 +608,55 @@ fieldset.field legend { font-weight: 600; margin-bottom: 0.5rem; }
   .reg-meta { display: none; }
   .count-chips li { background: none; padding: 0; }
 }
+
+
+/* ---------- Learner check-in page (phones first) ---------- */
+.checkin-body { background: var(--it-surface-alt); }
+.checkin-top { background: #fff; border-bottom: 1px solid #DDE2E5; padding: 0.75rem 1rem; display: flex; justify-content: center; }
+.checkin-top img { height: 36px; width: auto; }
+.checkin-main { max-width: 32rem; margin: 0 auto; padding: 1.25rem 1rem 3rem; }
+.checkin-main h1 { font-size: clamp(1.5rem, 6vw, 2rem); }
+.checkin-session { margin: 0 0 0.75rem; font-weight: 600; color: var(--it-jade); }
+.btn-huge { min-height: 64px; font-size: 1.25rem; margin-top: 0.5rem; }
+.checkin-switch { text-align: center; margin-top: 1.25rem; }
+.remember-me { margin: 0.25rem 0 0.75rem; }
+
+.name-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.5rem; }
+.name-btn {
+  width: 100%; min-height: 60px; padding: 0.75rem 1rem;
+  display: flex; justify-content: space-between; align-items: center; gap: 0.75rem;
+  font: inherit; font-size: 1.125rem; font-weight: 600; text-align: left; color: var(--it-ink);
+  background: #fff; border: 2px solid #C5CDD2; border-radius: 0.875rem; cursor: pointer;
+}
+.name-btn:hover, .name-btn:focus-visible { border-color: var(--it-jade); background: #F3FAF6; }
+.name-done { font-size: 0.8125rem; font-weight: 600; color: #0B5E37; background: #E7F4ED; padding: 0.125rem 0.5rem; border-radius: 999px; }
+
+.checkin-done { text-align: center; padding: 1.5rem 0; }
+.big-tick {
+  width: 96px; height: 96px; margin: 0 auto 1rem; border-radius: 50%;
+  display: grid; place-items: center; font-size: 3rem; color: #fff; background: var(--it-jade);
+}
+
+/* Shared-phone flag on the staff register */
+.flag {
+  display: inline-block; margin-top: 0.25rem; padding: 0.125rem 0.5rem; border-radius: 0.375rem;
+  background: #FFF4DB; color: #7A4B00; font-size: 0.8125rem; font-weight: 600;
+}
+
+
+/* ---------- Digital countdown on the full-screen QR page ---------- */
+.qr-countdown {
+  margin-top: 1.25rem; padding: 0.75rem 1.5rem; border-radius: 1rem;
+  display: flex; flex-direction: column; align-items: center; gap: 0.125rem;
+  background: #F0F3F5;
+}
+.qr-countdown-label { font-weight: 600; color: #3B4A55; }
+.qr-clock {
+  font-family: ui-monospace, "Cascadia Mono", "Consolas", monospace;
+  font-size: clamp(2.5rem, 9vw, 4.5rem); font-weight: 700; line-height: 1.1;
+  font-variant-numeric: tabular-nums; letter-spacing: 0.04em; color: var(--it-ink);
+}
+.qr-countdown.is-ending { background: #FFF4DB; }
+.qr-countdown.is-ending .qr-clock { color: #7A4B00; }
+.qr-countdown.is-closed { background: #FBEAE9; }
+.qr-countdown.is-closed .qr-clock { color: #8C1D17; }
