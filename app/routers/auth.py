@@ -14,7 +14,7 @@ from app.schemas import (
     SignupResponse,
     UserOut,
 )
-from app.security import hash_password, verify_password
+from app.security import hash_password, session_fingerprint, verify_password
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -88,6 +88,8 @@ def login(data: LoginRequest, request: Request, db: Session = Depends(get_db)):
 
     request.session.clear()
     request.session["user_id"] = user.id
+    # Same fingerprint as the web sign-in, so a password change signs out API sessions too
+    request.session["pw"] = session_fingerprint(user.hashed_password)
     return UserOut.model_validate(user)
 
 

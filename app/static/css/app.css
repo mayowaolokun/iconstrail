@@ -463,3 +463,68 @@ fieldset.field legend { font-weight: 600; margin-bottom: 0.5rem; }
   .tick.is-done .tick-box { background: none; }
   .trail-dots span.is-done { background: #000; }
 }
+
+/* ---------- Account and team ---------- */
+.account-link {
+  display: flex; align-items: center; gap: 0.625rem; text-decoration: none; color: var(--it-ink);
+  padding: 0.25rem 0.5rem; border-radius: 0.75rem;
+}
+.account-link:hover { background: #E7F4ED; }
+.account-avatar {
+  width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--it-jade); color: #fff; font-weight: 700;
+}
+.account-text { display: flex; flex-direction: column; line-height: 1.2; }
+.account-role { font-size: 0.8125rem; color: #3B4A55; }
+
+.account-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; align-items: start; }
+.account-grid .panel { margin-bottom: 0; }
+
+.you-tag {
+  display: inline-block; margin-left: 0.375rem; padding: 0 0.5rem; border-radius: 999px;
+  background: #E3EEFB; color: #1F4E8C; font-size: 0.75rem; font-weight: 600; vertical-align: middle;
+}
+.row-actions { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; align-items: center; }
+.row-actions form { margin: 0; }
+.link-button {
+  background: none; border: 0; padding: 0; font: inherit; color: var(--it-jade);
+  text-decoration: underline; cursor: pointer;
+}
+.danger-link, .link-button.danger-link { color: #B3261E; }
+
+@media (max-width: 800px) {
+  .account-grid { grid-template-columns: 1fr; }
+  .account-text { display: none; }
+}
+
+
+/* ---------- Scrolling panels for long, growing lists ---------- */
+.panel-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0.5rem 1rem; margin-bottom: 0.75rem; }
+.panel-head h2 { margin: 0; }
+.panel-head .small { margin: 0; }
+
+.scroll-panel {
+  max-height: 20rem;            /* about 5 timeline entries */
+  overflow-y: auto;
+  overscroll-behavior: contain; /* scrolling the list doesn't scroll the whole page */
+  padding: 0.25rem 0.75rem 0.25rem 0.25rem;
+  border: 1px solid #DDE2E5; border-radius: 0.75rem;
+  background:
+    linear-gradient(#fff 30%, rgba(255,255,255,0)) top / 100% 2.5rem no-repeat local,
+    linear-gradient(rgba(255,255,255,0), #fff 70%) bottom / 100% 2.5rem no-repeat local,
+    radial-gradient(farthest-side at 50% 0, rgba(19,33,43,0.12), transparent) top / 100% 0.75rem no-repeat scroll,
+    radial-gradient(farthest-side at 50% 100%, rgba(19,33,43,0.12), transparent) bottom / 100% 0.75rem no-repeat scroll;
+  scrollbar-width: thin;
+  scrollbar-color: #A5B0B7 transparent;
+}
+.scroll-panel:focus-visible { outline: 3px solid var(--it-jade); outline-offset: 2px; }
+.scroll-panel .timeline li:first-child { padding-top: 0.75rem; }
+
+.completion-hint {
+  margin: 0; padding: 0.5rem 0.75rem; border-radius: 0.5rem;
+  background: #F0F3F5; color: #3B4A55; font-size: 0.9375rem;
+}
+
+@media print {
+  .scroll-panel { max-height: none; overflow: visible; border: 0; background: none; }
+}

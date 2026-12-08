@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% from "_macros.html" import field, error_summary %}
+{% set field_errors = dict(errors) %}
+
+{% block title %}Your account{% endblock %}
+
+{% block content %}
+<p><a href="/app">← Back to home</a></p>
+
+<h1>Your account</h1>
+<p class="lead">{{ user.organisation.name }} · {{ role_name(user.role) }}</p>
+
+{% if message %}<div class="notice" role="status"><p>{{ message }}</p></div>{% endif %}
+{% if error %}<div class="error-summary" role="alert"><p>{{ error }}</p></div>{% endif %}
+{{ error_summary(errors) }}
+
+<div class="account-grid">
+  <section class="panel" aria-labelledby="name-title">
+    <h2 id="name-title">Your name</h2>
+    <form method="post" action="/app/account/name" novalidate>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token(request) }}">
+      {{ field("full_name", "Full name", {"full_name": values.get("full_name", user.full_name)}, field_errors, autocomplete="name") }}
+      <button class="btn btn-primary" type="submit">Save name</button>
+    </form>
+  </section>
+
+  <section class="panel" aria-labelledby="email-title">
+    <h2 id="email-title">Sign-in email</h2>
+    <p class="small">Currently <strong>{{ user.email }}</strong></p>
+    <form method="post" action="/app/account/email" novalidate>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token(request) }}">
+      {{ field("new_email", "New email address", values, field_errors, type="email", autocomplete="email") }}
+      {{ field("email_password", "Current password", {}, field_errors, type="password", autocomplete="current-password", hint="To confirm it's you") }}
+      <button class="btn btn-primary" type="submit">Change email</button>
+    </form>
+  </section>
+
+  <section class="panel" aria-labelledby="password-title">
+    <h2 id="password-title">Password</h2>
+    <form method="post" action="/app/account/password" novalidate>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token(request) }}">
+      {{ field("current_password", "Current password", {}, field_errors, type="password", autocomplete="current-password") }}
+      {{ field("password", "New password", {}, field_errors, type="password", autocomplete="new-password", hint="Use at least 8 characters") }}
+      {{ field("confirm_password", "Confirm new password", {}, field_errors, type="password", autocomplete="new-password") }}
+      <button class="btn btn-primary" type="submit">Change password</button>
+    </form>
+    <p class="small">Changing your password signs you out on every other device.</p>
+  </section>
+
+  <section class="panel" aria-labelledby="role-title">
+    <h2 id="role-title">Your role</h2>
+    <p><span class="pill pill-active">{{ role_name(user.role) }}</span></p>
+    <p class="small">
+      {% if user.role == "admin" %}
+        You can manage learners, courses and the team. To change your own role, ask another admin.
+      {% else %}
+        You can add learners, enrol them, take attendance and tick milestones. Ask an admin if you need more access.
+      {% endif %}
+    </p>
+  </section>
+</div>
+{% endblock %}

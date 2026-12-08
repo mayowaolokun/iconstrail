@@ -18,6 +18,7 @@ from app.routers import (
     learners,
     pages,
     sessions,
+    settings_pages,
     tracks,
 )
 
@@ -36,10 +37,11 @@ app.add_middleware(
 )
 
 # Web pages
-app.include_router(pages.router)          # home, sign up, sign in, staff, invites
-app.include_router(account.router)        # forgot and reset password
-app.include_router(learner_pages.router)  # learner register and add learner
-app.include_router(course_pages.router)   # course register, create course, course page
+app.include_router(pages.router)           # home, sign up, sign in, staff list, invites
+app.include_router(settings_pages.router)  # your account, team management
+app.include_router(account.router)         # forgot and reset password
+app.include_router(learner_pages.router)   # learner register, profile, enrolments
+app.include_router(course_pages.router)    # courses and milestones
 
 # JSON API
 app.include_router(auth.router)

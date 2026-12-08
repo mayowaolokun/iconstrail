@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_macros.html" import timeline %}
 
 {% block title %}{{ course.name }}{% endblock %}
 
@@ -21,7 +22,7 @@
 {% if error %}<div class="error-summary no-print" role="alert"><p>{{ error }}</p></div>{% endif %}
 
 {% if user.role == "admin" %}
-<div class="action-bar no-print" aria-label="Course actions" role="group">
+<div class="action-bar no-print" role="group" aria-label="Course actions">
   <a class="btn btn-ghost btn-small" href="/app/courses/{{ course.id }}/edit">Edit details</a>
   <a class="btn btn-ghost btn-small" href="/app/courses/{{ course.id }}/milestones">Manage milestones</a>
   {% if course.is_active %}
@@ -97,7 +98,7 @@
         {% set pct = (done / total * 100)|round|int if total else 0 %}
         <tr>
           <td class="num">{{ loop.index }}</td>
-          <th scope="row" class="name-cell">{{ l.display_name }}</th>
+          <th scope="row" class="name-cell"><a href="/app/learners/{{ l.id }}">{{ l.display_name }}</a></th>
           <td>{{ age_band_label(l.age_band) or "Not set" }}</td>
           <td><span class="pill pill-{{ enrolment.status }}">{{ enrolment_status(enrolment.status) }}</span></td>
           <td class="progress-cell">
@@ -113,23 +114,9 @@
     </table>
   </div>
   {% else %}
-    <p>No learners are enrolled yet. You can choose courses when you <a href="/app/learners/new">add a learner</a>.</p>
+    <p>No learners are enrolled yet. Enrol learners from their profile, or choose courses when you <a href="/app/learners/new">add a learner</a>.</p>
   {% endif %}
 </section>
 
-<section class="panel no-print" aria-labelledby="activity-title">
-  <h2 id="activity-title">Recent changes</h2>
-  {% if activity %}
-  <ol class="timeline">
-    {% for entry, who in activity %}
-    <li>
-      <span class="timeline-text">{{ entry.summary }}</span>
-      <span class="small">{{ who.full_name if who else "System" }} · <time datetime="{{ entry.created_at.isoformat() }}">{{ entry.created_at | uk_datetime }}</time></span>
-    </li>
-    {% endfor %}
-  </ol>
-  {% else %}
-    <p class="muted">No changes recorded yet.</p>
-  {% endif %}
-</section>
+<div class="no-print">{{ timeline(activity, activity_total, "activity-title") }}</div>
 {% endblock %}

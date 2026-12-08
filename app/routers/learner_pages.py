@@ -60,6 +60,7 @@ LEARNER_LABELS = {
 
 STATUS_ORDER = {"active": 0, "completed": 1, "transferred": 2, "withdrawn": 3}
 MAX_NOTE = 500
+ACTIVITY_LIMIT = 100  # latest entries loaded on a page; a full log page comes later
 
 
 # ---------- Helpers ----------
@@ -394,8 +395,11 @@ def learner_profile(
         .outerjoin(User, ActivityLog.user_id == User.id)
         .where(ActivityLog.learner_id == learner.id)
         .order_by(ActivityLog.created_at.desc())
-        .limit(25)
+        .limit(ACTIVITY_LIMIT)
     ).all()
+    activity_total = db.scalar(
+        select(func.count(ActivityLog.id)).where(ActivityLog.learner_id == learner.id)
+    )
 
     return templates.TemplateResponse(request, "learner_profile.html", {
         "user": user,
@@ -407,6 +411,7 @@ def learner_profile(
         "completed_count": sum(1 for e in enrolments if e.status == "completed"),
         "sessions_attended": sessions_attended,
         "activity": activity,
+        "activity_total": activity_total,
         "message": pop_flash(request),
         "error": pop_error(request),
     })
@@ -663,6 +668,33 @@ def milestone_toggle(
 
 # ---------- Complete a course (staff and admins) ----------
 
+def completion_status(db: Session, learner: Learner, enrolment: Enrolment) -> tuple[int, int]:
+    """(milestones achieved, active milestones in total) for this enrolment."""
+    milestone_ids = [m.id for m in enrolment.track.milestones if m.is_active]
+    if not milestone_ids:
+        return 0, 0
+    achieved = db.scalar(
+        select(func.count(MilestoneProgress.id)).where(
+            MilestoneProgress.learner_id == learner.id,
+            MilestoneProgress.milestone_id.in_(milestone_ids),
+        )
+    )
+    return achieved, len(milestone_ids)
+
+
+def completion_block(request: Request, learner: Learner, enrolment: Enrolment, achieved: int, total: int):
+    """Redirect with an explanation when the course can't be completed yet, otherwise None."""
+    if total == 0:
+        flash_error(request, f"{enrolment.track.name} has no milestones yet, so it can't be marked as completed. "
+                             "Ask an admin to add milestones to the course.")
+    elif achieved < total:
+        flash_error(request, f"{learner.display_name} has achieved {achieved} of {total} milestones on "
+                             f"{enrolment.track.name}. Every milestone must be achieved before the course is completed.")
+    else:
+        return None
+    return redirect(f"/app/learners/{learner.id}#course-{enrolment.track_id}")
+
+
 @router.get("/{learner_id}/enrolments/{enrolment_id}/complete")
 def enrolment_complete_confirm(request: Request, learner_id: int, enrolment_id: int,
                                user: User | None = Depends(get_optional_user), db: Session = Depends(get_db)):
@@ -672,21 +704,19 @@ def enrolment_complete_confirm(request: Request, learner_id: int, enrolment_id: 
     enrolment = get_enrolment(db, learner, enrolment_id) if learner else None
     if enrolment is None or enrolment.status != "active":
         return not_found(request, user)
-    milestones = [m for m in enrolment.track.milestones if m.is_active]
-    achieved = db.scalar(
-        select(func.count(MilestoneProgress.id)).where(
-            MilestoneProgress.learner_id == learner.id,
-            MilestoneProgress.milestone_id.in_([m.id for m in milestones] or [0]),
-        )
-    )
-    points = [f"{learner.display_name} has achieved {achieved} of {len(milestones)} milestones on {enrolment.track.name}."]
-    if milestones and achieved < len(milestones):
-        points.append("Not every milestone is ticked. You can still mark the course as completed.")
-    points.append("The course moves to their completed courses, with today's date. An admin can re-enrol them later.")
+
+    achieved, total = completion_status(db, learner, enrolment)
+    if (blocked := completion_block(request, learner, enrolment, achieved, total)) is not None:
+        return blocked
+
     return templates.TemplateResponse(request, "confirm.html", {
         "user": user,
         "heading": f"Mark {enrolment.track.name} as completed?",
-        "points": points,
+        "points": [
+            f"{learner.display_name} has achieved all {total} milestones on {enrolment.track.name}.",
+            "The course moves to their completed courses, with today's date.",
+            "They'll become eligible for a certificate for this course.",
+        ],
         "action": f"/app/learners/{learner.id}/enrolments/{enrolment.id}/complete",
         "button": "Mark as completed",
         "cancel": f"/app/learners/{learner.id}#course-{enrolment.track_id}",
@@ -703,10 +733,17 @@ def enrolment_complete(request: Request, learner_id: int, enrolment_id: int, csr
     enrolment = get_enrolment(db, learner, enrolment_id) if learner else None
     if enrolment is None or enrolment.status != "active":
         return not_found(request, user)
+
+    # Checked again here, in case a milestone was unticked or added since the page loaded
+    achieved, total = completion_status(db, learner, enrolment)
+    if (blocked := completion_block(request, learner, enrolment, achieved, total)) is not None:
+        return blocked
+
     enrolment.status = "completed"
     enrolment.ended_at = utc_now()
     enrolment.ended_by_id = user.id
-    log_activity(db, user, "enrolment.completed", f"Completed {enrolment.track.name}",
+    log_activity(db, user, "enrolment.completed",
+                 f"Completed {enrolment.track.name} ({total} of {total} milestones)",
                  learner=learner, track=enrolment.track)
     db.commit()
     flash(request, f"{enrolment.track.name} marked as completed.")
@@ -722,7 +759,7 @@ def end_form(request, user, learner, enrolment, mode, targets, values=None, erro
     }, status_code=status_code)
 
 
-def transfer_targets(db: Session, user: User, learner: Learner, enrolment: Enrolment) -> list[Track]:
+def transfer_targets(db: Session, user: User, learner: Learner) -> list[Track]:
     """Active courses the learner isn't currently active on."""
     active_ids = set(db.scalars(
         select(Enrolment.track_id).where(Enrolment.learner_id == learner.id, Enrolment.status == "active")
@@ -741,7 +778,7 @@ def enrolment_end_form(request: Request, learner_id: int, enrolment_id: int, mod
     enrolment = get_enrolment(db, learner, enrolment_id) if learner else None
     if enrolment is None or enrolment.status != "active":
         return not_found(request, user)
-    return end_form(request, user, learner, enrolment, mode, transfer_targets(db, user, learner, enrolment))
+    return end_form(request, user, learner, enrolment, mode, transfer_targets(db, user, learner))
 
 
 @router.post("/{learner_id}/enrolments/{enrolment_id}/{mode}")
@@ -766,7 +803,7 @@ def enrolment_end(
     if enrolment is None or enrolment.status != "active":
         return not_found(request, user)
 
-    targets = transfer_targets(db, user, learner, enrolment)
+    targets = transfer_targets(db, user, learner)
     note = note.strip()
     values = {"note": note, "track_id": track_id}
     errors: list[tuple[str, str]] = []
@@ -783,7 +820,7 @@ def enrolment_end(
     enrolment.status = "withdrawn" if mode == "withdraw" else "transferred"
     enrolment.ended_at = utc_now()
     enrolment.ended_by_id = user.id
-    enrolment.end_note = (f"Moved to {target.name}. " if mode == "transfer" else "") + note or None
+    enrolment.end_note = ((f"Moved to {target.name}. " if mode == "transfer" else "") + note).strip() or None
 
     if mode == "transfer":
         existing = db.scalar(

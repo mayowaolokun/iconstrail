@@ -16,7 +16,7 @@ from app.models import (
     Track,
     User,
 )
-from app.routers.learner_pages import flash, pop_flash
+from app.routers.learner_pages import ACTIVITY_LIMIT, flash, flash_error, pop_error, pop_flash
 from app.routers.pages import forbidden, redirect
 from app.templating import templates
 
@@ -51,14 +51,6 @@ def admin_check(request: Request, user: User | None):
     if user.role != "admin":
         return forbidden(request, user)
     return None
-
-
-def flash_error(request: Request, message: str) -> None:
-    request.session["flash_error"] = message
-
-
-def pop_error(request: Request) -> str | None:
-    return request.session.pop("flash_error", None)
 
 
 def parse_milestones(text: str) -> list[str]:
@@ -286,8 +278,11 @@ def course_detail(
         .outerjoin(User, ActivityLog.user_id == User.id)
         .where(ActivityLog.track_id == course.id)
         .order_by(ActivityLog.created_at.desc())
-        .limit(10)
+        .limit(ACTIVITY_LIMIT)
     ).all()
+    activity_total = db.scalar(
+        select(func.count(ActivityLog.id)).where(ActivityLog.track_id == course.id)
+    )
 
     usage = course_usage(db, course)
     return templates.TemplateResponse(request, "course_detail.html", {
@@ -301,6 +296,7 @@ def course_detail(
         "achieved_by_milestone": achieved_by_milestone,
         "total": len(milestones),
         "activity": activity,
+        "activity_total": activity_total,
         "can_delete": usage["enrolments"] == 0 and usage["sessions"] == 0,
         "message": pop_flash(request),
         "error": pop_error(request),
@@ -416,7 +412,6 @@ def milestones_add(
 
     titles = parse_milestones(milestones)
     current = active_milestones(course)
-    error = None
     if not titles:
         error = "Milestones: type at least one milestone."
     elif len(current) + len(titles) > MAX_MILESTONES:

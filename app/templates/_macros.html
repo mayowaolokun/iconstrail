@@ -1,3 +1,4 @@
+{# ---------- Accessible form field ---------- #}
 {% macro field(name, label, values, errors, type="text", autocomplete=None, hint=None) %}
 {% set error = errors.get(name) %}
 <div class="field{% if error %} field-has-error{% endif %}">
@@ -13,6 +14,8 @@
 </div>
 {% endmacro %}
 
+
+{# ---------- Error summary at the top of a form ---------- #}
 {% macro error_summary(errors) %}
 {% if errors %}
 <div class="error-summary" role="alert">
@@ -24,4 +27,34 @@
   </ul>
 </div>
 {% endif %}
+{% endmacro %}
+
+
+{# ---------- Timeline: shows about 5 entries, the rest scroll inside the panel ---------- #}
+{% macro timeline(activity, total, title_id, title="Recent changes") %}
+<section class="panel" aria-labelledby="{{ title_id }}">
+  <div class="panel-head">
+    <h2 id="{{ title_id }}">{{ title }}</h2>
+    {% if total %}
+      <p class="small">
+        {% if total > activity|length %}Showing the latest {{ activity|length }} of {{ total }}
+        {% else %}{{ total }} change{{ "" if total == 1 else "s" }}{% endif %}
+      </p>
+    {% endif %}
+  </div>
+  {% if activity %}
+  <div class="scroll-panel" role="region" aria-labelledby="{{ title_id }}" tabindex="0">
+    <ol class="timeline">
+      {% for entry, who in activity %}
+      <li>
+        <span class="timeline-text">{{ entry.summary }}</span>
+        <span class="small">{{ who.full_name if who else "System" }} · <time datetime="{{ entry.created_at.isoformat() }}">{{ entry.created_at | uk_datetime }}</time></span>
+      </li>
+      {% endfor %}
+    </ol>
+  </div>
+  {% else %}
+    <p class="muted">No changes recorded yet. Changes from now on will appear here.</p>
+  {% endif %}
+</section>
 {% endmacro %}

@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_macros.html" import timeline %}
 
 {% block title %}{{ learner.display_name }}{% endblock %}
 
@@ -156,7 +157,13 @@
 
     <div class="course-actions no-print">
       {% if editable %}
-        <a class="btn btn-ghost btn-small" href="/app/learners/{{ learner.id }}/enrolments/{{ e.id }}/complete">Mark completed</a>
+        {% if c.total and c.done_count == c.total %}
+          <a class="btn btn-primary btn-small" href="/app/learners/{{ learner.id }}/enrolments/{{ e.id }}/complete">Mark completed</a>
+        {% elif c.total %}
+          <p class="completion-hint">{{ c.done_count }} of {{ c.total }} milestones achieved. Complete all milestones to finish this course.</p>
+        {% else %}
+          <p class="completion-hint">This course has no milestones yet, so it can't be completed.</p>
+        {% endif %}
         {% if user.role == "admin" %}
           <a class="btn btn-ghost btn-small" href="/app/learners/{{ learner.id }}/enrolments/{{ e.id }}/transfer">Transfer</a>
           <a class="btn btn-ghost btn-small" href="/app/learners/{{ learner.id }}/enrolments/{{ e.id }}/withdraw">Withdraw</a>
@@ -174,19 +181,5 @@
   {% endfor %}
 </section>
 
-<section class="panel" aria-labelledby="timeline-title">
-  <h2 id="timeline-title">Timeline</h2>
-  {% if activity %}
-  <ol class="timeline">
-    {% for entry, who in activity %}
-    <li>
-      <span class="timeline-text">{{ entry.summary }}</span>
-      <span class="small">{{ who.full_name if who else "System" }} · <time datetime="{{ entry.created_at.isoformat() }}">{{ entry.created_at | uk_datetime }}</time></span>
-    </li>
-    {% endfor %}
-  </ol>
-  {% else %}
-    <p class="muted">No changes recorded yet. Changes from now on will appear here.</p>
-  {% endif %}
-</section>
+{{ timeline(activity, activity_total, "timeline-title", "Timeline") }}
 {% endblock %}

@@ -15,7 +15,7 @@ from app.mailer import send_email
 from app.models import Invitation, Organisation, User
 from app.routers.auth import unique_slug
 from app.schemas import InviteCreate, SignupRequest
-from app.security import hash_password, verify_password
+from app.security import hash_password, session_fingerprint, verify_password
 from app.templating import templates
 
 router = APIRouter(include_in_schema=False)
@@ -44,6 +44,8 @@ def friendly(field: str, message: str) -> str:
 def start_session(request: Request, user: User) -> None:
     request.session.clear()  # a fresh session on every sign-in
     request.session["user_id"] = user.id
+    # Changes when the password changes, so other devices are signed out automatically
+    request.session["pw"] = session_fingerprint(user.hashed_password)
 
 
 def password_errors(password: str, confirm: str) -> list[tuple[str, str]]:
@@ -185,13 +187,13 @@ def app_home(request: Request, user: User | None = Depends(get_optional_user)):
     return templates.TemplateResponse(request, "app_home.html", {"user": user})
 
 
-# ---------- Staff and invitations (admin only) ----------
+# ---------- Team and invitations (admin only) ----------
 
 def staff_page(request, db, user, values=None, errors=None, invite_link=None, status_code=200):
     staff = db.scalars(
         select(User)
         .where(User.organisation_id == user.organisation_id)
-        .order_by(User.full_name)
+        .order_by(User.is_active.desc(), User.full_name)
     ).all()
     pending = db.scalars(
         select(Invitation)
@@ -272,6 +274,9 @@ def staff_invite(
         invited_by_id=user.id,
         expires_at=invite_expiry(),
     ))
+
+    from app.activity import log_activity  # local import keeps pages.py free of circular imports
+    log_activity(db, user, "staff.invited", f"Invited {email_lower} as {ROLE_NAMES[data.role]}")
     db.commit()
 
     link = f"{settings.base_url.rstrip('/')}/invite/{token}"
@@ -352,6 +357,10 @@ def invite_accept(
     )
     invitation.accepted_at = datetime.now(timezone.utc)
     db.add(user)
+    db.flush()
+
+    from app.activity import log_activity
+    log_activity(db, user, "staff.joined", f"{user.full_name} joined as {ROLE_NAMES[user.role]}")
     db.commit()
 
     start_session(request, user)

@@ -2,17 +2,30 @@
 {% from "_macros.html" import field, error_summary %}
 {% set field_errors = dict(errors) %}
 
-{% block title %}Staff{% endblock %}
+{% block title %}Team{% endblock %}
 
 {% block content %}
-<p><a href="/app">← Back to home</a></p>
-<h1>Staff</h1>
-<p class="lead">Invite colleagues and choose what they can do.</p>
+<p class="no-print"><a href="/app">← Back to home</a></p>
+
+<div class="page-head">
+  <div>
+    <h1>Team</h1>
+    <p class="lead">{{ user.organisation.name }} · invite colleagues and manage their access</p>
+  </div>
+  <div class="head-actions no-print">
+    <button class="btn btn-ghost" type="button" onclick="window.print()">Print</button>
+  </div>
+</div>
+
+{% set flash_message = request.session.pop("flash", None) %}
+{% set flash_err = request.session.pop("flash_error", None) %}
+{% if flash_message %}<div class="notice no-print" role="status"><p>{{ flash_message }}</p></div>{% endif %}
+{% if flash_err %}<div class="error-summary no-print" role="alert"><p>{{ flash_err }}</p></div>{% endif %}
 
 {% if invite_link %}
-<div class="notice" role="status">
+<div class="notice no-print" role="status">
   <h2>Invite created</h2>
-  <p>Send this link to your colleague. It works once and expires in 7 days.</p>
+  <p>We've emailed the link. You can also copy it and send it yourself. It works once and expires in 7 days.</p>
   <div class="copy-row">
     <label for="invite-link" class="visually-hidden">Invite link</label>
     <input id="invite-link" type="text" value="{{ invite_link }}" readonly>
@@ -22,41 +35,104 @@
 </div>
 {% endif %}
 
-<div class="panel">
-  <h2>Invite a colleague</h2>
+<section class="panel" aria-labelledby="team-title">
+  <h2 id="team-title">Team members</h2>
+  <div class="table-wrap" role="region" aria-labelledby="team-title" tabindex="0">
+    <table class="table register">
+      <thead>
+        <tr>
+          <th scope="col" class="num">No.</th>
+          <th scope="col">Name</th>
+          <th scope="col">Email</th>
+          <th scope="col">Role</th>
+          <th scope="col">Status</th>
+          <th scope="col" class="no-print">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for person in staff %}
+        <tr>
+          <td class="num">{{ loop.index }}</td>
+          <th scope="row" class="name-cell">{{ person.full_name }}{% if person.id == user.id %} <span class="you-tag">You</span>{% endif %}</th>
+          <td>{{ person.email }}</td>
+          <td>{{ role_name(person.role) }}</td>
+          <td>
+            {% if person.is_active %}<span class="pill pill-active">Active</span>
+            {% else %}<span class="pill pill-withdrawn">Deactivated</span>{% endif %}
+          </td>
+          <td class="no-print">
+            {% if person.id == user.id %}
+              <a href="/app/account">Your account</a>
+            {% else %}
+              <div class="row-actions">
+                {% if person.is_active %}
+                  <a href="/app/staff/{{ person.id }}/role">{{ "Make staff" if person.role == "admin" else "Make admin" }}<span class="visually-hidden"> ({{ person.full_name }})</span></a>
+                  <a class="danger-link" href="/app/staff/{{ person.id }}/deactivate">Deactivate<span class="visually-hidden"> {{ person.full_name }}</span></a>
+                {% else %}
+                  <form method="post" action="/app/staff/{{ person.id }}/reactivate">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token(request) }}">
+                    <button class="link-button" type="submit">Reactivate<span class="visually-hidden"> {{ person.full_name }}</span></button>
+                  </form>
+                {% endif %}
+              </div>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+{% if pending %}
+<section class="panel" aria-labelledby="pending-title">
+  <h2 id="pending-title">Waiting to join</h2>
+  <div class="table-wrap" role="region" aria-labelledby="pending-title" tabindex="0">
+    <table class="table register">
+      <thead>
+        <tr>
+          <th scope="col">Email</th>
+          <th scope="col">Role</th>
+          <th scope="col">Invited by</th>
+          <th scope="col">Expires</th>
+          <th scope="col" class="no-print">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for inv in pending %}
+        <tr>
+          <th scope="row" class="name-cell">{{ inv.email }}</th>
+          <td>{{ role_name(inv.role) }}</td>
+          <td>{{ inv.invited_by.full_name if inv.invited_by else "" }}</td>
+          <td class="nowrap">{{ inv.expires_at | uk_date }}</td>
+          <td class="no-print">
+            <form method="post" action="/app/staff/invites/{{ inv.id }}/revoke">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token(request) }}">
+              <button class="link-button danger-link" type="submit">Revoke<span class="visually-hidden"> invite for {{ inv.email }}</span></button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endif %}
+
+<section class="panel no-print" aria-labelledby="invite-title">
+  <h2 id="invite-title">Invite a colleague</h2>
   {{ error_summary(errors) }}
   <form method="post" action="/app/staff/invite" novalidate>
     <input type="hidden" name="csrf_token" value="{{ csrf_token(request) }}">
     {{ field("email", "Their email address", values, field_errors, type="email", autocomplete="off") }}
     <fieldset class="field">
       <legend>Role</legend>
-      <label class="radio"><input type="radio" name="role" value="facilitator" {% if values.get("role", "facilitator") == "facilitator" %}checked{% endif %}> <span><strong>Staff</strong>: add learners, take attendance, record progress</span></label>
-      <label class="radio"><input type="radio" name="role" value="admin" {% if values.get("role") == "admin" %}checked{% endif %}> <span><strong>Admin</strong>: everything, plus edit or remove learners and manage staff</span></label>
+      <label class="radio"><input type="radio" name="role" value="facilitator" {% if values.get("role", "facilitator") == "facilitator" %}checked{% endif %}> <span><strong>Staff</strong>: add learners, enrol them, take attendance and tick milestones</span></label>
+      <label class="radio"><input type="radio" name="role" value="admin" {% if values.get("role") == "admin" %}checked{% endif %}> <span><strong>Admin</strong>: everything, plus edit or archive learners, manage courses and manage the team</span></label>
     </fieldset>
-    <button class="btn btn-primary" type="submit">Create invite</button>
+    <button class="btn btn-primary" type="submit">Send invite</button>
   </form>
-</div>
-
-<div class="panel">
-  <h2>Team</h2>
-  <table class="table">
-    <thead><tr><th scope="col">Name</th><th scope="col">Email</th><th scope="col">Role</th></tr></thead>
-    <tbody>
-      {% for person in staff %}
-      <tr><td>{{ person.full_name }}</td><td>{{ person.email }}</td><td>{{ role_name(person.role) }}</td></tr>
-      {% endfor %}
-    </tbody>
-  </table>
-
-  {% if pending %}
-  <h3>Waiting to join</h3>
-  <ul class="plain-list">
-    {% for inv in pending %}
-    <li>{{ inv.email }} · {{ role_name(inv.role) }} · expires {{ inv.expires_at.strftime("%d %b %Y") }}</li>
-    {% endfor %}
-  </ul>
-  {% endif %}
-</div>
+</section>
 
 {% if invite_link %}
 <script>
