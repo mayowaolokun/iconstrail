@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% set W = words(user.organisation) %}
+
+{% block title %}Issue certificate{% endblock %}
+
+{% block content %}
+<p class="no-print"><a href="/app/learners/{{ learner.id }}#course-{{ enrolment.track_id }}">← Back to {{ learner.display_name }}</a></p>
+
+<div class="auth-card form-card">
+  <h1>Issue certificate</h1>
+  <p class="lead">Check the details. They're printed exactly as shown and can't be edited after issue.</p>
+
+  <div class="cert-preview" aria-label="Certificate preview">
+    <p class="cert-preview-org">{{ user.organisation.name }}</p>
+    <p class="cert-preview-title">Certificate of Completion</p>
+    <p class="cert-preview-name">{{ printed_name }}</p>
+    <p>has successfully completed</p>
+    <p><strong>{{ enrolment.track.name }}</strong></p>
+    <p class="small">achieving all {{ milestone_count }} milestone{{ "" if milestone_count == 1 else "s" }}, on {{ completed_at | uk_date }}</p>
+    <p class="cert-preview-sign">Signed by <strong>{{ user.full_name }}</strong>{% if user.job_title %}, {{ user.job_title }}{% endif %}</p>
+  </div>
+
+  <ul class="confirm-points">
+    <li>The certificate gets a unique code and QR code, so anyone can check it's genuine at /verify.</li>
+    <li>If the learner's name looks wrong, <a href="/app/learners/{{ learner.id }}/edit">correct it first</a>{% if user.role != "admin" %} (or ask an admin){% endif %}.</li>
+    {% if not user.job_title %}
+    <li>You haven't set a job title, so the organisation's name will appear under your signature. <a href="/app/account#job_title">Add a job title</a>.</li>
+    {% endif %}
+  </ul>
+
+  <form method="post" action="/app/learners/{{ learner.id }}/enrolments/{{ enrolment.id }}/certificate">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token(request) }}">
+    <div class="form-actions">
+      <button class="btn btn-primary" type="submit">Issue and sign certificate</button>
+      <a href="/app/learners/{{ learner.id }}#course-{{ enrolment.track_id }}">Cancel</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

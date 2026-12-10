@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% from "_macros.html" import field, error_summary %}
 {% set field_errors = dict(errors) %}
+{% set W = words(user.organisation) %}
 
 {% block title %}Add learner{% endblock %}
 
@@ -41,9 +42,9 @@
     </div>
 
     <fieldset class="field">
-      <legend>Courses</legend>
+      <legend>{{ W.Courses }}</legend>
       {% if tracks %}
-        <p class="hint">Choose any courses this learner is joining. You can add more later.</p>
+        <p class="hint">Choose any {{ W.courses }} this learner is joining. You can add more later.</p>
         {% for t in tracks %}
         <label class="check">
           <input type="checkbox" name="track_ids" value="{{ t.id }}" {% if t.id in values.get('track_ids', []) %}checked{% endif %}>
@@ -51,7 +52,7 @@
         </label>
         {% endfor %}
       {% else %}
-        <p class="hint">There are no courses yet. You can still add the learner now and enrol them later.</p>
+        <p class="hint">There are no {{ W.courses }} yet. You can still add the learner now and enrol them later.</p>
       {% endif %}
     </fieldset>
 

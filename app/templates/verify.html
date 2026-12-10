@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+
+{% block title %}Verify a certificate{% endblock %}
+{% block head %}<meta name="robots" content="noindex">{% endblock %}
+
+{% block content %}
+<div class="auth-card form-card">
+  <h1>Verify a certificate</h1>
+
+  {% if searched is not none and cert %}
+    {% if cert.is_valid %}
+    <div class="verify-result verify-valid" role="status">
+      <p class="verify-status"><span aria-hidden="true">✓</span> Genuine certificate</p>
+      <dl class="detail-list">
+        <dt>Awarded to</dt><dd>{{ cert.learner_name }}</dd>
+        <dt>Completed</dt><dd>{{ cert.course_name }} ({{ cert.milestone_count }} milestone{{ "" if cert.milestone_count == 1 else "s" }})</dd>
+        <dt>Awarded by</dt><dd>{{ cert.organisation.name }}</dd>
+        <dt>Date</dt><dd>{{ cert.completed_at | uk_date }}</dd>
+        <dt>Signed by</dt><dd>{{ cert.signer_name }}{% if cert.signer_title %}, {{ cert.signer_title }}{% endif %}</dd>
+        <dt>Code</dt><dd><code>{{ cert.code }}</code></dd>
+      </dl>
+    </div>
+    {% else %}
+    <div class="verify-result verify-revoked" role="alert">
+      <p class="verify-status"><span aria-hidden="true">✕</span> This certificate has been revoked</p>
+      <p>Certificate <code>{{ cert.code }}</code> was withdrawn by {{ cert.organisation.name }} on {{ cert.revoked_at | uk_date }} and should not be relied on.
+        A corrected certificate may have been issued with a different code.</p>
+    </div>
+    {% endif %}
+  {% elif searched is not none %}
+    <div class="error-summary" role="alert">
+      <p>{{ error or "No certificate was found with that code. Check it's typed exactly as printed, for example IT-7K3M-Q9XA." }}</p>
+    </div>
+  {% else %}
+    <p class="lead">Enter the code printed on an IconsTrail certificate, or scan its QR code.</p>
+  {% endif %}
+
+  <form method="get" action="/verify" class="verify-form">
+    <div class="field">
+      <label for="code">Certificate code</label>
+      <input id="code" name="code" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false"
+        placeholder="IT-XXXX-XXXX" value="{{ searched if searched and not cert else '' }}" required>
+    </div>
+    <button class="btn btn-primary btn-block" type="submit">Check certificate</button>
+  </form>
+</div>
+{% endblock %}

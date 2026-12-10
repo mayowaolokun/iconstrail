@@ -13,12 +13,14 @@
 
   <link rel="stylesheet" href="{{ url_for('static', path='brand/brand.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', path='css/app.css') }}">
+  <script src="{{ url_for('static', path='js/app.js') }}" defer></script>
+  {% block head %}{% endblock %}
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to main content</a>
 
   <header class="site-header">
-    <a href="{{ '/app' if user else '/' }}" class="brand" aria-label="IconsTrail home">
+    <a href="{% block home_href %}{{ '/app' if user else '/' }}{% endblock %}" class="brand" aria-label="IconsTrail home">
       <img src="{{ url_for('static', path='brand/iconstrail-logo.svg') }}" alt="" width="173" height="48">
     </a>
 
@@ -51,4 +53,4 @@
     <p>IconsTrail · open source community learning platform</p>
   </footer>
 </body>
-</html>
+</html>

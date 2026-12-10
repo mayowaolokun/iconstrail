@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% from "_macros.html" import field, error_summary %}
 {% set field_errors = dict(errors) %}
+{% set W = words(user.organisation) %}
 
 {% block title %}Edit {{ course.name }}{% endblock %}
 
@@ -8,14 +9,14 @@
 <p><a href="/app/courses/{{ course.id }}">← Back to {{ course.name }}</a></p>
 
 <div class="auth-card form-card">
-  <h1>Edit course details</h1>
+  <h1>Edit {{ W.course }} details</h1>
 
   {{ error_summary(errors) }}
 
   <form method="post" action="/app/courses/{{ course.id }}/edit" novalidate>
     <input type="hidden" name="csrf_token" value="{{ csrf_token(request) }}">
 
-    {{ field("name", "Course name", values, field_errors, autocomplete="off") }}
+    {{ field("name", W.Course ~ " name", values, field_errors, autocomplete="off") }}
 
     <div class="field{% if field_errors.get('description') %} field-has-error{% endif %}">
       <label for="description">Description (optional)</label>
@@ -24,10 +25,23 @@
         {% if field_errors.get('description') %}aria-invalid="true" aria-describedby="description-error"{% endif %}>{{ values.get('description', '') }}</textarea>
     </div>
 
+    {% set lead_error = field_errors.get("lead_user_id") %}
+    <div class="field{% if lead_error %} field-has-error{% endif %}">
+      <label for="lead_user_id">{{ W.Course }} lead (optional)</label>
+      <p class="hint" id="lead_user_id-hint">The staff member who runs this {{ W.course }}. They can issue its certificates and sign them, as can any admin.</p>
+      {% if lead_error %}<p class="field-error" id="lead_user_id-error"><span class="visually-hidden">Error: </span>{{ lead_error }}</p>{% endif %}
+      <select id="lead_user_id" name="lead_user_id" aria-describedby="lead_user_id-hint{% if lead_error %} lead_user_id-error{% endif %}">
+        <option value="">No lead</option>
+        {% for person in staff %}
+        <option value="{{ person.id }}" {% if values.get('lead_user_id')|string == person.id|string %}selected{% endif %}>{{ person.full_name }}{% if person.job_title %} ({{ person.job_title }}){% endif %}</option>
+        {% endfor %}
+      </select>
+    </div>
+
     <div class="form-actions">
       <button class="btn btn-primary" type="submit">Save changes</button>
       <a href="/app/courses/{{ course.id }}">Cancel</a>
     </div>
   </form>
 </div>
-{% endblock %}
+{% endblock %}

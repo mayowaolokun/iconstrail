@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% from "_macros.html" import error_summary %}
 {% set field_errors = dict(errors) %}
+{% set W = words(user.organisation) %}
 
 {% block title %}Milestones · {{ course.name }}{% endblock %}
 
@@ -61,7 +62,7 @@
     </table>
   </div>
   {% else %}
-    <p>This course has no milestones yet. Add some below.</p>
+    <p>This {{ W.course }} has no milestones yet. Add some below.</p>
   {% endif %}
 </section>
 

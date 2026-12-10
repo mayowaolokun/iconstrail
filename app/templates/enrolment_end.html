@@ -2,6 +2,7 @@
 {% from "_macros.html" import error_summary %}
 {% set field_errors = dict(errors) %}
 {% set transfer = mode == "transfer" %}
+{% set W = words(user.organisation) %}
 
 {% block title %}{{ "Transfer" if transfer else "Withdraw" }} {{ learner.display_name }}{% endblock %}
 
@@ -9,11 +10,11 @@
 <p><a href="/app/learners/{{ learner.id }}">← Back to {{ learner.display_name }}</a></p>
 
 <div class="auth-card form-card">
-  <h1>{{ "Move" if transfer else "Withdraw" }} {{ learner.display_name }} {{ "from" }} {{ enrolment.track.name }}</h1>
+  <h1>{{ "Move" if transfer else "Withdraw" }} {{ learner.display_name }} from {{ enrolment.track.name }}</h1>
   <ul class="confirm-points">
     {% if transfer %}
       <li>{{ enrolment.track.name }} will show as <strong>Transferred</strong>, with today's date.</li>
-      <li>They'll be enrolled on the new course straight away.</li>
+      <li>They'll be enrolled on the new {{ W.course }} straight away.</li>
     {% else %}
       <li>{{ enrolment.track.name }} will show as <strong>Withdrawn</strong>, with today's date.</li>
     {% endif %}
@@ -27,17 +28,17 @@
 
     {% if transfer %}
     <div class="field{% if field_errors.get('track_id') %} field-has-error{% endif %}">
-      <label for="track_id">New course</label>
+      <label for="track_id">New {{ W.course }}</label>
       {% if field_errors.get('track_id') %}<p class="field-error" id="track_id-error"><span class="visually-hidden">Error: </span>{{ field_errors['track_id'] }}</p>{% endif %}
       {% if targets %}
       <select id="track_id" name="track_id" {% if field_errors.get('track_id') %}aria-invalid="true" aria-describedby="track_id-error"{% endif %}>
-        <option value="">Choose a course</option>
+        <option value="">Choose a {{ W.course }}</option>
         {% for t in targets %}
         <option value="{{ t.id }}" {% if values.get('track_id') == t.id %}selected{% endif %}>{{ t.name }}</option>
         {% endfor %}
       </select>
       {% else %}
-        <p class="hint">There are no other active courses to move to. Create one first, or withdraw instead.</p>
+        <p class="hint">There are no other active {{ W.courses }} to move to. Create one first, or withdraw instead.</p>
       {% endif %}
     </div>
     {% endif %}

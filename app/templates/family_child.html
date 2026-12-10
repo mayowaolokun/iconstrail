@@ -1,0 +1,192 @@
+{% extends "family_base.html" %}
+{% set W = words(org) %}
+{% set name = family_name(learner) %}
+
+{% block title %}{{ name }}{% endblock %}
+
+{% block content %}
+{% if children|length > 1 %}
+<nav class="sibling-switcher no-print" aria-label="Your children">
+  <ul>
+    {% for l, child in children %}
+    <li><a href="/family/children/{{ child.id }}" {% if child.id == learner.id %}aria-current="page"{% endif %}>{{ family_name(child) }}</a></li>
+    {% endfor %}
+  </ul>
+</nav>
+{% endif %}
+
+<div class="page-head">
+  <div class="profile-head">
+    <div class="avatar avatar-lg" aria-hidden="true">{{ name[:1]|upper }}</div>
+    <div>
+      <h1>{{ name }}</h1>
+      <p class="lead">{{ org.name }} · you're their {{ relationship_label(link.relationship_type)|lower }}</p>
+    </div>
+  </div>
+  <div class="head-actions no-print">
+    <button class="btn btn-ghost" type="button" onclick="window.print()">Print</button>
+  </div>
+</div>
+
+{% if message %}<div class="notice no-print" role="status"><p>{{ message }}</p></div>{% endif %}
+<p class="print-only print-meta">{{ org.name }} · Printed {{ uk_now() }}</p>
+
+<section class="panel upcoming-panel" aria-labelledby="upcoming-title">
+  <div class="panel-head">
+    <h2 id="upcoming-title">Coming up</h2>
+    <p class="small">Next {{ upcoming_days }} days</p>
+  </div>
+  {% if upcoming %}
+  <ol class="upcoming-list">
+    {% for s in upcoming %}
+    {% set local = s.starts_at %}
+    <li class="upcoming-item{% if s.is_cancelled %} is-cancelled{% endif %}">
+      <div class="date-badge" aria-hidden="true">
+        <span class="date-badge-day">{{ (local | uk_day).split(" ")[0] }}</span>
+        <span class="date-badge-num">{{ (local | uk_day).split(" ")[1] }}</span>
+        <span class="date-badge-month">{{ (local | uk_day).split(" ")[2] }}</span>
+      </div>
+      <div class="upcoming-body">
+        <p class="upcoming-title">
+          {% if s.is_cancelled %}<span class="pill pill-withdrawn">Cancelled</span>{% endif %}
+          <strong>{{ s.title }}</strong>
+        </p>
+        <p class="small">
+          <span class="visually-hidden">{{ local | uk_day }}, </span>{{ local | uk_time }}{% if s.ends_at %} to {{ s.ends_at | uk_time }}{% endif %}{% if s.track %} · {{ s.track.name }}{% endif %}{% if s.location %} · {{ s.location }}{% endif %}
+        </p>
+        {% if s.is_cancelled %}
+          <p class="small cancel-note">Please don't travel for this session.{% if s.cancel_note %} Reason: {{ s.cancel_note }}{% endif %}</p>
+        {% endif %}
+      </div>
+      {% if not s.is_cancelled %}
+      <a class="btn btn-ghost btn-small no-print" href="/family/sessions/{{ s.id }}.ics">
+        Add to calendar<span class="visually-hidden">: {{ s.title }}, {{ local | uk_day }}</span></a>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ol>
+  {% else %}
+    <p class="muted">No sessions are booked for {{ name }} yet. New sessions will appear here as soon as {{ org.name }} adds them.</p>
+  {% endif %}
+</section>
+
+<ul class="stat-row">
+  {% if org.family_show_progress %}
+  <li><span class="stat-value">{{ progress|length }}</span><span class="stat-label">Current {{ W.courses }}</span></li>
+  {% endif %}
+  {% if org.family_show_certificates %}
+  <li><span class="stat-value">{{ completed|length }}</span><span class="stat-label">Completed {{ W.courses }}</span></li>
+  {% endif %}
+  {% if org.family_show_attendance %}
+  <li><span class="stat-value">{{ attended }}</span><span class="stat-label">Sessions attended</span></li>
+  <li><span class="stat-value">{{ rate ~ "%" if rate is not none else "–" }}</span><span class="stat-label">Attendance rate</span></li>
+  {% endif %}
+</ul>
+
+{% if org.family_show_progress %}
+<section class="panel" aria-labelledby="progress-title">
+  <h2 id="progress-title">Progress</h2>
+  {% for c in progress %}
+  <article class="course-block" aria-labelledby="fc-{{ c.enrolment.id }}">
+    <header class="course-block-head">
+      <div>
+        <h3 id="fc-{{ c.enrolment.id }}">{{ c.course.name }}</h3>
+        <p class="small">Started {{ c.enrolment.enrolled_at | uk_date }}</p>
+      </div>
+    </header>
+    {% if c.total %}
+      <div class="trail-summary">
+        <div class="trail-dots" aria-hidden="true">
+          {% for m in c.milestones %}
+            {% set size = 10 + (loop.index0 * 12 / ((c.total - 1) or 1))|round|int %}
+            <span class="{{ 'is-done' if m.id in c.done }}" style="width: {{ size }}px; height: {{ size }}px"></span>
+          {% endfor %}
+        </div>
+        <p class="progress-text"><strong>{{ c.done_count }} of {{ c.total }}</strong> milestones · {{ c.percent }}%</p>
+      </div>
+      <ol class="family-milestones" aria-label="Milestones for {{ c.course.name }}">
+        {% for m in c.milestones %}
+        {% set got = m.id in c.done %}
+        <li class="{{ 'is-done' if got }}">
+          <span class="tick-box" aria-hidden="true">{% if got %}✓{% endif %}</span>
+          <span>
+            {{ m.title }}
+            <span class="small block">{% if got %}Achieved {{ c.done[m.id].completed_at | uk_date }}{% else %}Not yet{% endif %}</span>
+          </span>
+        </li>
+        {% endfor %}
+      </ol>
+    {% else %}
+      <p class="muted">Milestones for this {{ W.course }} haven't been added yet.</p>
+    {% endif %}
+  </article>
+  {% else %}
+    <p class="muted">{{ name }} isn't on any {{ W.courses }} at the moment.</p>
+  {% endfor %}
+</section>
+{% endif %}
+
+{% if org.family_show_certificates %}
+<section class="panel" aria-labelledby="completed-title">
+  <h2 id="completed-title">Completed {{ W.courses }} and certificates</h2>
+  {% if completed %}
+  <ul class="family-list">
+    {% for c in completed %}
+    <li class="family-cert">
+      <span>
+        <strong>{{ c.course.name }}</strong>
+        <span class="small block">Completed {{ c.enrolment.ended_at | uk_date }} · all {{ c.total }} milestones achieved</span>
+      </span>
+      <span class="family-cert-action">
+      {% if c.certificate %}
+        <a class="btn btn-primary btn-small no-print" href="/family/certificates/{{ c.certificate.id }}/pdf" target="_blank" rel="noopener">
+          Download certificate<span class="visually-hidden"> for {{ c.course.name }}, PDF, opens in a new tab</span></a>
+        <span class="small block">Code {{ c.certificate.code }}</span>
+      {% else %}
+        <span class="small muted">Certificate not issued yet</span>
+      {% endif %}
+      </span>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+    <p class="muted">No completed {{ W.courses }} yet. When {{ name }} achieves every milestone on a {{ W.course }}, it will appear here.</p>
+  {% endif %}
+</section>
+{% endif %}
+
+{% if org.family_show_attendance %}
+<section class="panel" aria-labelledby="attendance-title">
+  <div class="panel-head">
+    <h2 id="attendance-title">Attendance</h2>
+    {% if marked > attendance|length %}<p class="small">Showing the latest {{ attendance|length }} of {{ marked }}</p>{% endif %}
+  </div>
+  {% if attendance %}
+  <div class="scroll-panel" role="region" aria-labelledby="attendance-title" tabindex="0">
+    <ol class="family-list attendance-list" aria-label="Latest sessions">
+      {% for a, s in attendance %}
+      <li>
+        <span class="attendance-row">
+          <strong>{{ s.title }}</strong>
+          <span class="mark mark-{{ a.status }}">{{ mark_labels.get(a.status, a.status) }}</span>
+        </span>
+        <span class="small">{{ s.starts_at | uk_day }}{% if s.track %} · {{ s.track.name }}{% endif %}</span>
+      </li>
+      {% endfor %}
+    </ol>
+  </div>
+  {% else %}
+    <p class="muted">No attendance recorded yet.</p>
+  {% endif %}
+</section>
+{% endif %}
+
+{% if not (org.family_show_progress or org.family_show_attendance or org.family_show_certificates) %}
+<div class="panel"><p>{{ org.name }} isn't sharing any details in the family area at the moment.</p></div>
+{% endif %}
+
+<p class="small family-contact">
+  Something not right?
+  {% if org.contact_email %}Contact <a href="mailto:{{ org.contact_email }}">{{ org.contact_email }}</a>.{% else %}Speak to a member of staff at {{ org.name }}.{% endif %}
+</p>
+{% endblock %}

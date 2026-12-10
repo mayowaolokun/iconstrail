@@ -20,12 +20,17 @@
   <li>
     <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c0-3.9 3.1-7 7-7s7 3.1 7 7"/></svg>
     <h2 class="card-title"><a href="/app/learners">Learners</a></h2>
-    <p>The learner register: add learners, enrol them on courses and follow their progress.</p>
+    <p>The learner register: add learners, enrol them and follow their progress.</p>
   </li>
   <li>
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5C4 4.7 4.7 4 5.5 4H11v16H5.5c-.8 0-1.5-.7-1.5-1.5z"/><path d="M13 4h5.5c.8 0 1.5.7 1.5 1.5v13c0 .8-.7 1.5-1.5 1.5H13z"/></svg>
-    <h2 class="card-title"><a href="/app/courses">Courses</a></h2>
-    <p>Courses and their milestones, with how far each learner has got.</p>
+    <h2 class="card-title"><a href="/app/courses">{{ course_word(user.organisation, plural=True) }}</a></h2>
+    <p>{{ course_word(user.organisation, plural=True) }} and their milestones, with how far each learner has got.</p>
+  </li>
+  <li>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="1.5"/><circle cx="12" cy="15" r="3"/><path d="M10 17.5V21l2-1 2 1v-3.5"/><path d="M7 8h10"/></svg>
+    <h2 class="card-title"><a href="/app/certificates">Certificates</a></h2>
+    <p>Every certificate issued, with codes anyone can check at /verify.</p>
   </li>
   {% if user.role == "admin" %}
   <li>
@@ -33,6 +38,18 @@
     <h2 class="card-title"><a href="/app/staff">Team</a></h2>
     <p>Invite colleagues and manage their access.</p>
   </li>
+  {% if user.organisation.family_access %}
+  <li>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="7" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M2 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M14.5 15.2c.8-.5 1.6-.7 2.5-.7 2.5 0 4.5 2 4.5 4.5"/></svg>
+    <h2 class="card-title"><a href="/app/families">Families</a></h2>
+    <p>Family accounts, consent records and who can see each learner.</p>
+  </li>
+  {% endif %}
+  <li>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg>
+    <h2 class="card-title"><a href="/app/settings">Settings</a></h2>
+    <p>Wording, attendance rules and family access for your organisation.</p>
+  </li>
   {% endif %}
 </ul>
-{% endblock %}
+{% endblock %}

@@ -16,11 +16,21 @@
 
 <div class="account-grid">
   <section class="panel" aria-labelledby="name-title">
-    <h2 id="name-title">Your name</h2>
+    <h2 id="name-title">Your name and title</h2>
     <form method="post" action="/app/account/name" novalidate>
       <input type="hidden" name="csrf_token" value="{{ csrf_token(request) }}">
       {{ field("full_name", "Full name", {"full_name": values.get("full_name", user.full_name)}, field_errors, autocomplete="name") }}
-      <button class="btn btn-primary" type="submit">Save name</button>
+      {% set title_error = field_errors.get("job_title") %}
+      <div class="field{% if title_error %} field-has-error{% endif %}">
+        <label for="job_title">Job title (optional)</label>
+        <p class="hint" id="job_title-hint">Printed under your signature on certificates, for example "Code Club Lead".</p>
+        {% if title_error %}<p class="field-error" id="job_title-error"><span class="visually-hidden">Error: </span>{{ title_error }}</p>{% endif %}
+        <input id="job_title" name="job_title" type="text" maxlength="100" autocomplete="organization-title"
+          value="{{ values.get('job_title', user.job_title or '') }}"
+          aria-describedby="job_title-hint{% if title_error %} job_title-error{% endif %}"
+          {% if title_error %}aria-invalid="true"{% endif %}>
+      </div>
+      <button class="btn btn-primary" type="submit">Save details</button>
     </form>
   </section>
 
@@ -59,4 +69,4 @@
     </p>
   </section>
 </div>
-{% endblock %}
+{% endblock %}

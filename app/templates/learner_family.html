@@ -1,0 +1,196 @@
+{% extends "base.html" %}
+{% from "_macros.html" import field, error_summary %}
+{% set field_errors = dict(errors) %}
+{% set org = user.organisation %}
+{% set current = links | selectattr("is_active") | list %}
+{% set ended = links | rejectattr("is_active") | list %}
+
+{% block title %}Family access: {{ learner.display_name }}{% endblock %}
+
+{% block content %}
+<p class="no-print"><a href="/app/learners/{{ learner.id }}">← Back to {{ learner.display_name }}</a></p>
+
+<div class="page-head">
+  <div>
+    <h1>Family access</h1>
+    <p class="lead">{{ learner.display_name }} · parents and carers who can see this learner's information</p>
+  </div>
+  <div class="head-actions no-print">
+    <button class="btn btn-ghost" type="button" onclick="window.print()">Print</button>
+  </div>
+</div>
+
+{% if message %}<div class="notice no-print" role="status"><p>{{ message }}</p></div>{% endif %}
+{% if error %}<div class="error-summary no-print" role="alert"><p>{{ error }}</p></div>{% endif %}
+
+{% if not org.family_access %}
+<div class="notice" role="status">
+  <p><strong>Family access is turned off.</strong> Nobody can sign in to the family area until an admin turns it on in
+    <a href="/app/settings#family-title">Settings</a>. Existing records below are kept.</p>
+</div>
+{% endif %}
+
+{% if invite_link %}
+<div class="notice no-print" role="status">
+  <h2>Invite created</h2>
+  <p>We've emailed the link. You can also copy it and send it yourself, for example by text message. It works once and expires in 14 days.</p>
+  <div class="copy-row">
+    <label for="invite-link" class="visually-hidden">Invite link</label>
+    <input id="invite-link" type="text" value="{{ invite_link }}" readonly>
+    <button class="btn btn-primary" type="button" id="copy-btn">Copy link</button>
+  </div>
+  <p id="copy-status" class="small" aria-live="polite"></p>
+</div>
+{% endif %}
+
+<section class="panel" aria-labelledby="linked-title">
+  <h2 id="linked-title">Connected family members</h2>
+  {% if current %}
+  <div class="table-wrap" role="region" aria-labelledby="linked-title" tabindex="0">
+    <table class="table register">
+      <thead>
+        <tr>
+          <th scope="col" class="num">No.</th>
+          <th scope="col">Name</th>
+          <th scope="col">Relationship</th>
+          <th scope="col">Email</th>
+          <th scope="col">Consent given</th>
+          <th scope="col">Last signed in</th>
+          <th scope="col" class="no-print">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for link in current %}
+        {% set person = link.family_member %}
+        <tr>
+          <td class="num">{{ loop.index }}</td>
+          <th scope="row" class="name-cell">
+            {{ person.full_name }}
+            {% if not person.is_active %}<span class="pill pill-withdrawn">Account closed</span>{% endif %}
+          </th>
+          <td>{{ relationship_label(link.relationship_type) }}</td>
+          <td><a href="mailto:{{ person.email }}">{{ person.email }}</a></td>
+          <td class="nowrap">
+            {% if link.consent_at %}{{ link.consent_at | uk_date }}<span class="small block">Signed as {{ link.consent_name }}</span>
+            {% else %}<span class="muted">Not recorded</span>{% endif %}
+          </td>
+          <td class="nowrap">{{ person.last_login_at | uk_datetime if person.last_login_at else "Not yet" }}</td>
+          <td class="no-print">
+            <a class="danger-link" href="/app/learners/{{ learner.id }}/family/links/{{ link.id }}/end">End access<span class="visually-hidden"> for {{ person.full_name }}</span></a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+    <p class="muted">No family members are connected yet.{% if org.family_access and learner.is_active %} Use <strong>Invite a parent or carer</strong> below.{% endif %}</p>
+  {% endif %}
+</section>
+
+{% if pending %}
+<section class="panel" aria-labelledby="pending-title">
+  <h2 id="pending-title">Waiting to accept</h2>
+  <div class="table-wrap" role="region" aria-labelledby="pending-title" tabindex="0">
+    <table class="table register">
+      <thead>
+        <tr>
+          <th scope="col">Email</th>
+          <th scope="col">Relationship</th>
+          <th scope="col">Invited by</th>
+          <th scope="col">Expires</th>
+          <th scope="col" class="no-print">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for inv in pending %}
+        <tr>
+          <th scope="row" class="name-cell">{{ inv.email }}</th>
+          <td>{{ relationship_label(inv.relationship_type) }}</td>
+          <td>{{ inv.invited_by.full_name if inv.invited_by else "" }}</td>
+          <td class="nowrap">{{ inv.expires_at | uk_date }}</td>
+          <td class="no-print">
+            <form method="post" action="/app/learners/{{ learner.id }}/family/invites/{{ inv.id }}/revoke">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token(request) }}">
+              <button class="link-button danger-link" type="submit">Cancel invite<span class="visually-hidden"> for {{ inv.email }}</span></button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p class="small">To send a fresh link, invite the same email again. The old link stops working.</p>
+</section>
+{% endif %}
+
+{% if org.family_access and learner.is_active %}
+<section class="panel no-print" aria-labelledby="invite-title">
+  <h2 id="invite-title">Invite a parent or carer</h2>
+  <p class="hint">Only invite someone you've confirmed is responsible for {{ learner.display_name }}. They'll be asked to give consent before they can see anything.</p>
+  {{ error_summary(errors) }}
+  <form method="post" action="/app/learners/{{ learner.id }}/family/invite" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token(request) }}">
+    {{ field("email", "Their email address", values, field_errors, type="email", autocomplete="off") }}
+    {% set rel_error = field_errors.get("relationship_type") %}
+    <div class="field{% if rel_error %} field-has-error{% endif %}">
+      <label for="relationship_type">Relationship to {{ learner.display_name }}</label>
+      {% if rel_error %}<p class="field-error" id="relationship_type-error"><span class="visually-hidden">Error: </span>{{ rel_error }}</p>{% endif %}
+      <select id="relationship_type" name="relationship_type" {% if rel_error %}aria-invalid="true" aria-describedby="relationship_type-error"{% endif %}>
+        {% for code, label in relationships.items() %}
+        <option value="{{ code }}" {% if values.get("relationship_type") == code %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <button class="btn btn-primary" type="submit">Send invite</button>
+  </form>
+</section>
+{% elif not learner.is_active %}
+<p class="muted no-print">{{ learner.display_name }} is archived. Restore them to invite family members.</p>
+{% endif %}
+
+{% if ended %}
+<section class="panel" aria-labelledby="ended-title">
+  <h2 id="ended-title">Past access</h2>
+  <p class="small">Kept as a record of who could see this learner's information, and when.</p>
+  <div class="table-wrap" role="region" aria-labelledby="ended-title" tabindex="0">
+    <table class="table register">
+      <thead>
+        <tr>
+          <th scope="col">Name</th>
+          <th scope="col">Relationship</th>
+          <th scope="col">Consent given</th>
+          <th scope="col">Access ended</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for link in ended %}
+        <tr>
+          <th scope="row" class="name-cell">{{ link.family_member.full_name }}</th>
+          <td>{{ relationship_label(link.relationship_type) }}</td>
+          <td class="nowrap">{{ link.consent_at | uk_date if link.consent_at else "Not recorded" }}</td>
+          <td class="nowrap">{{ link.ended_at | uk_date }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endif %}
+
+{% if invite_link %}
+<script>
+  document.getElementById("copy-btn").addEventListener("click", async () => {
+    const input = document.getElementById("invite-link");
+    const status = document.getElementById("copy-status");
+    try {
+      await navigator.clipboard.writeText(input.value);
+      status.textContent = "Link copied.";
+    } catch {
+      input.select();
+      status.textContent = "Press Ctrl+C to copy the selected link.";
+    }
+  });
+</script>
+{% endif %}
+{% endblock %}

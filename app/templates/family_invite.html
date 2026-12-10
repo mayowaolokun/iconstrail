@@ -1,0 +1,49 @@
+{% extends "family_base.html" %}
+{% from "_macros.html" import field, error_summary %}
+{% set field_errors = dict(errors) %}
+
+{% block title %}Family area: {{ org.name }}{% endblock %}
+
+{% block content %}
+<div class="auth-card form-card">
+  <h1>See {{ child }}'s progress</h1>
+  <p class="lead">{{ org.name }} has invited you to its family area as {{ child }}'s {{ relationship_label(invite.relationship_type)|lower }}.</p>
+
+  {{ error_summary(errors) }}
+
+  <form method="post" action="/family/invite/{{ token }}" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token(request) }}">
+    <div class="field">
+      <label for="invite-email">Email address</label>
+      <input id="invite-email" type="email" value="{{ invite.email }}" readonly autocomplete="username">
+    </div>
+
+    {% if existing %}
+      <p>You already have a family account at {{ org.name }}. Enter your password to add {{ child }}.</p>
+      {{ field("password", "Your password", values, field_errors, type="password", autocomplete="current-password") }}
+      <p class="forgot"><a href="/family/forgot-password">Forgot your password?</a></p>
+    {% else %}
+      {{ field("full_name", "Your full name", values, field_errors, autocomplete="name", hint="This is also how you sign the consent below.") }}
+      {{ field("password", "Create a password", values, field_errors, type="password", autocomplete="new-password", hint="Use at least 8 characters") }}
+      {{ field("confirm_password", "Confirm password", values, field_errors, type="password", autocomplete="new-password") }}
+    {% endif %}
+
+    {% set consent_error = field_errors.get("consent") %}
+    <fieldset class="field consent-box{% if consent_error %} field-has-error{% endif %}" aria-describedby="consent-points">
+      <legend>Consent</legend>
+      <ul class="confirm-points" id="consent-points">
+        {% for point in points %}<li>{{ point }}</li>{% endfor %}
+      </ul>
+      {% if consent_error %}<p class="field-error" id="consent-error"><span class="visually-hidden">Error: </span>{{ consent_error }}</p>{% endif %}
+      <label class="check">
+        <input id="consent" type="checkbox" name="consent" value="1" {% if consent_error %}aria-invalid="true" aria-describedby="consent-error"{% endif %}>
+        <span>I agree to all of the above</span>
+      </label>
+    </fieldset>
+
+    <button class="btn btn-primary btn-block" type="submit">{{ "Add " ~ child if existing else "Agree and set up my account" }}</button>
+  </form>
+
+  {% if org.contact_email %}<p class="auth-switch">Questions? Contact <a href="mailto:{{ org.contact_email }}">{{ org.contact_email }}</a></p>{% endif %}
+</div>
+{% endblock %}

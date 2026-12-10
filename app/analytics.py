@@ -11,7 +11,16 @@ from datetime import date, datetime, time, timedelta, timezone
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.models import Attendance, Enrolment, Learner, LearningSession, Milestone, MilestoneProgress, Track
+from app.models import (
+    Attendance,
+    Certificate,
+    Enrolment,
+    Learner,
+    LearningSession,
+    Milestone,
+    MilestoneProgress,
+    Track,
+)
 from app.templating import UK
 
 MAX_RANGE_DAYS = 731  # two years
@@ -100,7 +109,7 @@ def percent(part: int, whole: int) -> int | None:
 
 # ---------- The main calculation ----------
 
-def compute(db: Session, organisation_id: int, start: date, end: date, track_id: int | None = None,
+def compute(db: Session, organisation_id: int, start: date, end: date, track_ids: list[int] | None = None,
             age_bands: dict | None = None, progress_fn=None) -> dict:
     start_utc, end_utc = to_utc(start), to_utc(end + timedelta(days=1))
     held_until = min(end_utc, datetime.now(timezone.utc))
@@ -112,8 +121,10 @@ def compute(db: Session, organisation_id: int, start: date, end: date, track_id:
         LearningSession.starts_at >= start_utc,
         LearningSession.starts_at < held_until,
     )
-    if track_id:
-        session_query = session_query.where(LearningSession.track_id == track_id)
+    # With courses chosen, every figure covers those courses only; with none, the whole organisation
+    track_ids = list(track_ids or [])
+    if track_ids:
+        session_query = session_query.where(LearningSession.track_id.in_(track_ids))
     sessions = db.execute(session_query).all()
     session_ids = [s.id for s in sessions]
     sessions_by_course = defaultdict(int)
@@ -146,18 +157,18 @@ def compute(db: Session, organisation_id: int, start: date, end: date, track_id:
             MilestoneProgress.completed_at < end_utc,
         )
     )
-    if track_id:
-        milestone_query = milestone_query.where(Milestone.track_id == track_id)
+    if track_ids:
+        milestone_query = milestone_query.where(Milestone.track_id.in_(track_ids))
     milestones = db.execute(milestone_query).all()
 
     # New learners (or new enrolments on one course)
-    if track_id:
+    if track_ids:
         joined = db.execute(
             select(Enrolment.learner_id, Enrolment.enrolled_at)
             .join(Learner, Enrolment.learner_id == Learner.id)
             .where(
                 Learner.organisation_id == organisation_id,
-                Enrolment.track_id == track_id,
+                Enrolment.track_id.in_(track_ids),
                 Enrolment.enrolled_at >= start_utc,
                 Enrolment.enrolled_at < end_utc,
             )
@@ -182,8 +193,8 @@ def compute(db: Session, organisation_id: int, start: date, end: date, track_id:
             Enrolment.ended_at < end_utc,
         )
     )
-    if track_id:
-        outcome_query = outcome_query.where(Enrolment.track_id == track_id)
+    if track_ids:
+        outcome_query = outcome_query.where(Enrolment.track_id.in_(track_ids))
     outcome_rows = db.execute(outcome_query).all()
     outcomes = {"completed": 0, "transferred": 0, "withdrawn": 0}
     completions_by_course = defaultdict(int)
@@ -191,6 +202,20 @@ def compute(db: Session, organisation_id: int, start: date, end: date, track_id:
         outcomes[row.status] += 1
         if row.status == "completed":
             completions_by_course[row.track_id] += 1
+
+    # Certificates issued in the range (revoked ones don't count)
+    cert_query = select(Certificate.track_id).where(
+        Certificate.organisation_id == organisation_id,
+        Certificate.revoked_at.is_(None),
+        Certificate.issued_at >= start_utc,
+        Certificate.issued_at < end_utc,
+    )
+    if track_ids:
+        cert_query = cert_query.where(Certificate.track_id.in_(track_ids))
+    certificates_by_course = defaultdict(int)
+    cert_rows = db.execute(cert_query).all()
+    for row in cert_rows:
+        certificates_by_course[row.track_id] += 1
 
     # Month by month
     keys = month_keys(start, end)
@@ -230,6 +255,7 @@ def compute(db: Session, organisation_id: int, start: date, end: date, track_id:
             "new_learners": len(joined),
             "milestones": len(milestones),
             "completed": outcomes["completed"],
+            "certificates": len(cert_rows),
             "returning_rate": percent(returning, len(active_ids)),
             "present": present, "late": late, "absent": absent,
         },
@@ -281,7 +307,8 @@ def compute(db: Session, organisation_id: int, start: date, end: date, track_id:
 
     # Courses
     course_query = select(Track).where(Track.organisation_id == organisation_id)
-    course_query = course_query.where(Track.id == track_id) if track_id else course_query.where(Track.is_active.is_(True))
+    course_query = (course_query.where(Track.id.in_(track_ids)) if track_ids
+                    else course_query.where(Track.is_active.is_(True)))
     courses = db.scalars(course_query.order_by(Track.name)).all()
     if courses:
         ids = [c.id for c in courses]
@@ -310,6 +337,7 @@ def compute(db: Session, organisation_id: int, start: date, end: date, track_id:
                 "attendance_rate": percent(done, total),
                 "milestones": milestones_by_course.get(c.id, 0),
                 "completed": completions_by_course.get(c.id, 0),
+                "certificates": certificates_by_course.get(c.id, 0),
             })
 
     return result
@@ -325,4 +353,4 @@ def change(current: int | None, previous: int | None, points: bool = False) -> d
     if previous == 0:
         return {"direction": "up", "text": "new"} if current > 0 else {"direction": "same", "text": "no change"}
     diff = round((current - previous) / previous * 100)
-    return {"direction": "up" if diff > 0 else "down" if diff < 0 else "same", "text": f"{abs(diff)}%"}
+    return {"direction": "up" if diff > 0 else "down" if diff < 0 else "same", "text": f"{abs(diff)}%"}

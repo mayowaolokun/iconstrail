@@ -1,18 +1,23 @@
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, Depends, Form, Request, status
+from fastapi import APIRouter, BackgroundTasks, Depends, Form, Query, Request, status
 from pydantic import ValidationError
 from sqlalchemy import case, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.activity import log_activity
+from app.certificates import can_issue
 from app.csrf import check_csrf
 from app.database import get_db
 from app.dependencies import get_optional_user
+from app.family_notify import milestone_digest, send_completion_email
+from app.filters import chosen_courses, course_label, course_query
 from app.models import (
     ActivityLog,
     Attendance,
+    Certificate,
     Enrolment,
+    FamilyLink,
     Learner,
     Milestone,
     MilestoneProgress,
@@ -21,7 +26,7 @@ from app.models import (
 )
 from app.routers.pages import forbidden, redirect
 from app.schemas import LearnerCreate
-from app.templating import ENROLMENT_STATUS, templates
+from app.templating import ENROLMENT_STATUS, templates, words
 
 router = APIRouter(prefix="/app/learners", include_in_schema=False)
 
@@ -200,7 +205,7 @@ def progress_summary(db: Session, learner_ids: list[int]) -> dict[int, dict]:
 def learner_list(
     request: Request,
     q: str = "",
-    track: str = "",
+    track: list[str] = Query(default=[]),
     sort: str = "name",
     show: str = "active",
     user: User | None = Depends(get_optional_user),
@@ -224,12 +229,14 @@ def learner_list(
             Learner.display_name.ilike(pattern),
         ))
 
-    track_id = int(track) if track.isdigit() else None
-    if track_id:
+    # Learners currently on any of the chosen courses
+    tracks = active_tracks(db, user.organisation_id)
+    chosen = chosen_courses(track, tracks)
+    if chosen:
         query = query.where(
             Learner.id.in_(
                 select(Enrolment.learner_id).where(
-                    Enrolment.track_id == track_id,
+                    Enrolment.track_id.in_([c.id for c in chosen]),
                     Enrolment.status == "active",
                 )
             )
@@ -246,8 +253,6 @@ def learner_list(
         )
     )
 
-    tracks = active_tracks(db, user.organisation_id)
-    track_name = next((t.name for t in tracks if t.id == track_id), None)
 
     return templates.TemplateResponse(request, "learners.html", {
         "user": user,
@@ -255,8 +260,9 @@ def learner_list(
         "summary": progress_summary(db, [l.id for l in learners]),
         "tracks": tracks,
         "q": search,
-        "track_id": track_id,
-        "track_name": track_name,
+        "chosen": chosen,
+        "course_qs": course_query(chosen),
+        "course_label": course_label(chosen, words(user.organisation)["courses"]),
         "sort": sort,
         "sorts": {key: label for key, (label, _) in SORTS.items()},
         "show": show,
@@ -401,9 +407,31 @@ def learner_profile(
         select(func.count(ActivityLog.id)).where(ActivityLog.learner_id == learner.id)
     )
 
+    # Current family links, shown to all staff so they know who to contact
+    family_links = db.scalars(
+        select(FamilyLink)
+        .where(FamilyLink.learner_id == learner.id, FamilyLink.is_active.is_(True))
+        .order_by(FamilyLink.created_at)
+    ).all()
+
+    # Certificates by enrolment: the valid one (if any) and any revoked ones
+    certificates: dict[int, dict] = {}
+    for cert in db.scalars(
+        select(Certificate).where(Certificate.learner_id == learner.id).order_by(Certificate.issued_at)
+    ):
+        entry = certificates.setdefault(cert.enrolment_id, {"valid": None, "revoked": []})
+        if cert.is_valid:
+            entry["valid"] = cert
+        else:
+            entry["revoked"].append(cert)
+    can_issue_ids = {e.track_id for e in enrolments if can_issue(user, e.track)}
+
     return templates.TemplateResponse(request, "learner_profile.html", {
         "user": user,
         "learner": learner,
+        "family_links": family_links,
+        "certificates": certificates,
+        "can_issue_ids": can_issue_ids,
         "courses": courses,
         "done": done,
         "available": available,
@@ -522,7 +550,7 @@ def learner_archive_confirm(request: Request, learner_id: int,
         "heading": f"Archive {learner.display_name}?",
         "points": [
             "They'll be removed from the learner register and check-in lists.",
-            "Their attendance, courses and milestones are kept and still count in reports.",
+            f"Their attendance, {words(user.organisation)['courses']} and milestones are kept and still count in reports.",
             "You can restore them at any time from the Archived tab.",
         ],
         "action": f"/app/learners/{learner.id}/archive",
@@ -583,12 +611,13 @@ def learner_enrol(
     back = f"/app/learners/{learner.id}"
 
     if not learner.is_active:
-        flash_error(request, "Restore this learner before enrolling them on a course.")
+        W = words(user.organisation)
+        flash_error(request, f"Restore this learner before enrolling them on a {W['course']}.")
         return redirect(back)
 
     course = next((t for t in active_tracks(db, user.organisation_id) if t.id == track_id), None)
     if course is None:
-        flash_error(request, "Choose a course to enrol on.")
+        flash_error(request, f"Choose a {words(user.organisation)['course']} to enrol on.")
         return redirect(back)
 
     existing = db.scalar(
@@ -617,6 +646,7 @@ def milestone_toggle(
     request: Request,
     learner_id: int,
     milestone_id: int,
+    background_tasks: BackgroundTasks,
     csrf_token: str = Form(""),
     user: User | None = Depends(get_optional_user),
     db: Session = Depends(get_db),
@@ -641,7 +671,7 @@ def milestone_toggle(
         select(Enrolment).where(Enrolment.learner_id == learner.id, Enrolment.track_id == milestone.track_id)
     )
     if not learner.is_active or enrolment is None or enrolment.status != "active" or not milestone.is_active:
-        flash_error(request, "Milestones can only be updated on a learner's active courses.")
+        flash_error(request, f"Milestones can only be updated on a learner's active {words(user.organisation)['courses']}.")
         return redirect(back)
 
     progress = db.scalar(
@@ -650,6 +680,7 @@ def milestone_toggle(
             MilestoneProgress.milestone_id == milestone.id,
         )
     )
+    new_progress = None
     if progress:
         log_activity(db, user, "milestone.removed",
                      f"Unticked '{milestone.title}' on {milestone.track.name}",
@@ -657,12 +688,16 @@ def milestone_toggle(
         db.delete(progress)
         flash(request, f"'{milestone.title}' unticked.")
     else:
-        db.add(MilestoneProgress(learner_id=learner.id, milestone_id=milestone.id, recorded_by_id=user.id))
+        new_progress = MilestoneProgress(learner_id=learner.id, milestone_id=milestone.id, recorded_by_id=user.id)
+        db.add(new_progress)
         log_activity(db, user, "milestone.achieved",
                      f"Achieved '{milestone.title}' on {milestone.track.name}",
                      learner=learner, track=milestone.track)
         flash(request, f"'{milestone.title}' marked as achieved.")
     db.commit()
+    if new_progress is not None:
+        # Families get one gathered email a few minutes after the last tick (see app/family_notify.py)
+        background_tasks.add_task(milestone_digest, learner.id, new_progress.id)
     return redirect(back)
 
 
@@ -682,14 +717,15 @@ def completion_status(db: Session, learner: Learner, enrolment: Enrolment) -> tu
     return achieved, len(milestone_ids)
 
 
-def completion_block(request: Request, learner: Learner, enrolment: Enrolment, achieved: int, total: int):
+def completion_block(request: Request, learner: Learner, enrolment: Enrolment, achieved: int, total: int,
+                     W: dict):
     """Redirect with an explanation when the course can't be completed yet, otherwise None."""
     if total == 0:
         flash_error(request, f"{enrolment.track.name} has no milestones yet, so it can't be marked as completed. "
-                             "Ask an admin to add milestones to the course.")
+                             f"Ask an admin to add milestones to the {W['course']}.")
     elif achieved < total:
         flash_error(request, f"{learner.display_name} has achieved {achieved} of {total} milestones on "
-                             f"{enrolment.track.name}. Every milestone must be achieved before the course is completed.")
+                             f"{enrolment.track.name}. Every milestone must be achieved before the {W['course']} is completed.")
     else:
         return None
     return redirect(f"/app/learners/{learner.id}#course-{enrolment.track_id}")
@@ -705,8 +741,9 @@ def enrolment_complete_confirm(request: Request, learner_id: int, enrolment_id: 
     if enrolment is None or enrolment.status != "active":
         return not_found(request, user)
 
+    W = words(user.organisation)
     achieved, total = completion_status(db, learner, enrolment)
-    if (blocked := completion_block(request, learner, enrolment, achieved, total)) is not None:
+    if (blocked := completion_block(request, learner, enrolment, achieved, total, W)) is not None:
         return blocked
 
     return templates.TemplateResponse(request, "confirm.html", {
@@ -714,8 +751,8 @@ def enrolment_complete_confirm(request: Request, learner_id: int, enrolment_id: 
         "heading": f"Mark {enrolment.track.name} as completed?",
         "points": [
             f"{learner.display_name} has achieved all {total} milestones on {enrolment.track.name}.",
-            "The course moves to their completed courses, with today's date.",
-            "They'll become eligible for a certificate for this course.",
+            f"The {W['course']} moves to their completed {W['courses']}, with today's date.",
+            f"They'll become eligible for a certificate for this {W['course']}.",
         ],
         "action": f"/app/learners/{learner.id}/enrolments/{enrolment.id}/complete",
         "button": "Mark as completed",
@@ -724,7 +761,8 @@ def enrolment_complete_confirm(request: Request, learner_id: int, enrolment_id: 
 
 
 @router.post("/{learner_id}/enrolments/{enrolment_id}/complete")
-def enrolment_complete(request: Request, learner_id: int, enrolment_id: int, csrf_token: str = Form(""),
+def enrolment_complete(request: Request, learner_id: int, enrolment_id: int, background_tasks: BackgroundTasks,
+                       csrf_token: str = Form(""),
                        user: User | None = Depends(get_optional_user), db: Session = Depends(get_db)):
     if user is None:
         return redirect("/login")
@@ -736,7 +774,8 @@ def enrolment_complete(request: Request, learner_id: int, enrolment_id: int, csr
 
     # Checked again here, in case a milestone was unticked or added since the page loaded
     achieved, total = completion_status(db, learner, enrolment)
-    if (blocked := completion_block(request, learner, enrolment, achieved, total)) is not None:
+    if (blocked := completion_block(request, learner, enrolment, achieved, total,
+                                    words(user.organisation))) is not None:
         return blocked
 
     enrolment.status = "completed"
@@ -746,6 +785,7 @@ def enrolment_complete(request: Request, learner_id: int, enrolment_id: int, csr
                  f"Completed {enrolment.track.name} ({total} of {total} milestones)",
                  learner=learner, track=enrolment.track)
     db.commit()
+    background_tasks.add_task(send_completion_email, learner.id, enrolment.id)
     flash(request, f"{enrolment.track.name} marked as completed.")
     return redirect(f"/app/learners/{learner.id}")
 
@@ -811,7 +851,8 @@ def enrolment_end(
         errors.append(("note", f"Reason: use {MAX_NOTE} characters or fewer."))
     target = next((t for t in targets if t.id == track_id), None)
     if mode == "transfer" and target is None:
-        errors.append(("track_id", "New course: choose the course they're moving to."))
+        W = words(user.organisation)
+        errors.append(("track_id", f"New {W['course']}: choose the {W['course']} they're moving to."))
     if errors:
         return end_form(request, user, learner, enrolment, mode, targets, values, errors,
                         status_code=status.HTTP_400_BAD_REQUEST)
@@ -857,7 +898,7 @@ def enrolment_reactivate(request: Request, learner_id: int, enrolment_id: int, c
     if enrolment is None or enrolment.status == "active":
         return not_found(request, user)
     if not learner.is_active or not enrolment.track.is_active:
-        flash_error(request, "Both the learner and the course need to be active to re-enrol.")
+        flash_error(request, f"Both the learner and the {words(user.organisation)['course']} need to be active to re-enrol.")
         return redirect(f"/app/learners/{learner.id}")
 
     previous = ENROLMENT_STATUS[enrolment.status].lower()
@@ -868,4 +909,4 @@ def enrolment_reactivate(request: Request, learner_id: int, enrolment_id: int, c
                  learner=learner, track=enrolment.track)
     db.commit()
     flash(request, f"Re-enrolled on {enrolment.track.name}. Earlier milestones are kept.")
-    return redirect(f"/app/learners/{learner.id}#course-{enrolment.track_id}")
+    return redirect(f"/app/learners/{learner.id}#course-{enrolment.track_id}")

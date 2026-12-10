@@ -1,10 +1,24 @@
+# Web framework and server (fastapi[standard] includes uvicorn, Jinja2 and httpx)
 fastapi[standard]==0.165.1
+
+# Database
 sqlalchemy==2.1.10
 psycopg[binary]==3.3.9
-pydantic-settings==2.16.4
 alembic==1.20.1
-pwdlib[argon2]==your-version
-itsdangerous==your-version
-qrcode==8.2
+
+# Settings, security and sign-in
+pydantic-settings==2.16.4
+pwdlib[argon2]==0.4.2
+itsdangerous==2.2.0
+email-validator==2.4.0
+
+# Forms and file uploads
 python-multipart==0.0.34
+
+# QR codes, PDFs (funder report and certificates) and logo images
+qrcode==8.2
+fpdf2==2.9.0
+pillow>=11,<14
+
+# UK time zone data (needed on Windows; harmless elsewhere)
 tzdata==2026.6

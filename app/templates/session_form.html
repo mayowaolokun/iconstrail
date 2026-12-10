@@ -2,6 +2,7 @@
 {% from "_macros.html" import field, error_summary %}
 {% set field_errors = dict(errors) %}
 {% set editing = mode == "edit" %}
+{% set W = words(user.organisation) %}
 
 {% block title %}{{ "Edit session" if editing else "Schedule session" }}{% endblock %}
 
@@ -17,14 +18,14 @@
   <form method="post" action="{{ '/app/sessions/' ~ session.id ~ '/edit' if editing else '/app/sessions/new' }}" novalidate>
     <input type="hidden" name="csrf_token" value="{{ csrf_token(request) }}">
 
-    {{ field("title", "Session title", values, field_errors, autocomplete="off", hint="For example, Saturday Scratch Club") }}
+    {{ field("title", "Session title", values, field_errors, autocomplete="off", hint="For example, Saturday Scratch Club or Year 7 Blue: Maths") }}
 
     <div class="field{% if field_errors.get('track_id') %} field-has-error{% endif %}">
-      <label for="track_id">Course</label>
-      <p class="hint" id="track_id-hint">The register lists learners on this course. Choose "All learners" for open sessions.</p>
+      <label for="track_id">{{ W.Course }}</label>
+      <p class="hint" id="track_id-hint">The register lists learners on this {{ W.course }}. Choose "All learners" for open sessions.</p>
       {% if field_errors.get('track_id') %}<p class="field-error" id="track_id-error"><span class="visually-hidden">Error: </span>{{ field_errors['track_id'] }}</p>{% endif %}
       <select id="track_id" name="track_id" aria-describedby="track_id-hint{% if field_errors.get('track_id') %} track_id-error{% endif %}">
-        <option value="">All learners (no course)</option>
+        <option value="">All learners (no {{ W.course }})</option>
         {% for t in tracks %}
         <option value="{{ t.id }}" {% if values.get('track_id') == t.id|string %}selected{% endif %}>{{ t.name }}{% if not t.is_active %} (archived){% endif %}</option>
         {% endfor %}

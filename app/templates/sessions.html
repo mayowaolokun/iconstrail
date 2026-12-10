@@ -1,4 +1,6 @@
 {% extends "base.html" %}
+{% from "_macros.html" import course_picker %}
+{% set W = words(user.organisation) %}
 
 {% block title %}Sessions{% endblock %}
 
@@ -12,36 +14,28 @@
   </div>
   <div class="head-actions no-print">
     <button class="btn btn-ghost" type="button" onclick="window.print()">Print list</button>
-    <a class="btn btn-primary" href="/app/sessions/new{{ '?track=' ~ track_id if track_id }}">Schedule session</a>
+    <a class="btn btn-primary" href="/app/sessions/new{{ '?track=' ~ chosen[0].id if chosen|length == 1 }}">Schedule session</a>
   </div>
 </div>
 
 {% if message %}<div class="notice no-print" role="status"><p>{{ message }}</p></div>{% endif %}
 
 <nav class="tabs no-print" aria-label="Which sessions to show">
-  <a href="/app/sessions{{ '?track=' ~ track_id if track_id }}" {% if view == "upcoming" %}aria-current="page"{% endif %}>Upcoming</a>
-  <a href="/app/sessions?view=past{{ '&track=' ~ track_id if track_id }}" {% if view == "past" %}aria-current="page"{% endif %}>Past</a>
-  <a href="/app/sessions?view=cancelled{{ '&track=' ~ track_id if track_id }}" {% if view == "cancelled" %}aria-current="page"{% endif %}>Cancelled</a>
+  <a href="/app/sessions{{ '?' ~ course_qs if course_qs }}" {% if view == "upcoming" %}aria-current="page"{% endif %}>Upcoming</a>
+  <a href="/app/sessions?view=past{{ '&' ~ course_qs if course_qs }}" {% if view == "past" %}aria-current="page"{% endif %}>Past</a>
+  <a href="/app/sessions?view=cancelled{{ '&' ~ course_qs if course_qs }}" {% if view == "cancelled" %}aria-current="page"{% endif %}>Cancelled</a>
 </nav>
 
 <form class="filters no-print" method="get" action="/app/sessions" aria-label="Filter sessions">
   <input type="hidden" name="view" value="{{ view }}">
-  <div class="field">
-    <label for="track">Course</label>
-    <select id="track" name="track">
-      <option value="">All courses</option>
-      {% for t in tracks %}
-      <option value="{{ t.id }}" {% if t.id == track_id %}selected{% endif %}>{{ t.name }}</option>
-      {% endfor %}
-    </select>
-  </div>
+  {{ course_picker(tracks, chosen, W, id="session-courses") }}
   <div class="filter-actions">
     <button class="btn btn-ghost" type="submit">Apply</button>
-    {% if track_id %}<a href="/app/sessions?view={{ view }}">Reset</a>{% endif %}
+    {% if chosen %}<a href="/app/sessions?view={{ view }}">Reset</a>{% endif %}
   </div>
 </form>
 
-<p class="print-only print-meta">Printed {{ uk_now() }} · {{ sessions|length }} {{ view }} session{{ "" if sessions|length == 1 else "s" }}</p>
+<p class="print-only print-meta">Printed {{ uk_now() }} · {{ sessions|length }} {{ view }} session{{ "" if sessions|length == 1 else "s" }}{% if course_label %} · {{ course_label }}{% endif %}</p>
 
 {% if sessions %}
 <div class="table-wrap" role="region" aria-labelledby="sessions-caption" tabindex="0">
@@ -53,7 +47,7 @@
         <th scope="col">Date</th>
         <th scope="col">Time</th>
         <th scope="col">Session</th>
-        <th scope="col">Course</th>
+        <th scope="col">{{ W.Course }}</th>
         <th scope="col">Location</th>
         <th scope="col" class="num">Attended</th>
         <th scope="col">Status</th>
@@ -83,8 +77,8 @@
     <p>Schedule a session, or a whole term of weekly sessions in one go.</p>
     <a class="btn btn-primary" href="/app/sessions/new">Schedule session</a>
   {% else %}
-    <p>No {{ view }} sessions{% if track_id %} for this course{% endif %}.</p>
+    <p>No {{ view }} sessions{% if chosen %} for the chosen {{ W.courses if chosen|length > 1 else W.course }}{% endif %}.</p>
   {% endif %}
 </div>
 {% endif %}
-{% endblock %}
+{% endblock %}

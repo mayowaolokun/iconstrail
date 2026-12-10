@@ -13,6 +13,9 @@
     <li>{{ s.starts_at | uk_day }} at {{ s.starts_at | uk_time }} will show as <strong>Cancelled</strong>.</li>
     <li>It won't count against anyone's attendance rate.</li>
     <li>Any marks already taken are kept. You can restore the session at any time.</li>
+    {% if user.organisation.family_access %}
+    <li>Families of learners expected at this session are emailed straight away, with your reason if you give one.</li>
+    {% endif %}
   </ul>
 
   {{ error_summary(errors) }}
@@ -32,4 +35,4 @@
     </div>
   </form>
 </div>
-{% endblock %}
+{% endblock %}

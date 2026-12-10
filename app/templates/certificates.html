@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% set W = words(user.organisation) %}
+
+{% block title %}Certificates{% endblock %}
+
+{% block content %}
+<p class="no-print"><a href="/app">← Back to home</a></p>
+
+<div class="page-head">
+  <div>
+    <h1>Certificates</h1>
+    <p class="lead">{{ user.organisation.name }} · every certificate issued, with its verification code</p>
+  </div>
+  <div class="head-actions no-print">
+    <button class="btn btn-ghost" type="button" onclick="window.print()">Print</button>
+  </div>
+</div>
+
+{% if message %}<div class="notice no-print" role="status"><p>{{ message }}</p></div>{% endif %}
+{% if error %}<div class="error-summary no-print" role="alert"><p>{{ error }}</p></div>{% endif %}
+
+<nav class="tabs no-print" aria-label="Filter certificates">
+  {% for key, label in [("valid", "Valid"), ("revoked", "Revoked"), ("all", "All")] %}
+  <a href="/app/certificates?show={{ key }}" {% if show == key %}aria-current="page"{% endif %}>{{ label }}</a>
+  {% endfor %}
+</nav>
+
+<p class="print-only print-meta">{{ {"valid": "Valid", "revoked": "Revoked", "all": "All"}[show] }} certificates · Printed {{ uk_now() }}</p>
+
+<section class="panel" aria-labelledby="certs-title">
+  <h2 id="certs-title" class="visually-hidden">Certificate list</h2>
+  {% if certificates %}
+  <div class="table-wrap" role="region" aria-labelledby="certs-title" tabindex="0">
+    <table class="table register">
+      <thead>
+        <tr>
+          <th scope="col" class="num">No.</th>
+          <th scope="col">Code</th>
+          <th scope="col">Learner</th>
+          <th scope="col">{{ W.Course }}</th>
+          <th scope="col">Completed</th>
+          <th scope="col">Signed by</th>
+          <th scope="col">Status</th>
+          <th scope="col" class="no-print">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for c in certificates %}
+        <tr>
+          <td class="num">{{ loop.index }}</td>
+          <td class="nowrap"><code>{{ c.code }}</code></td>
+          <th scope="row" class="name-cell"><a href="/app/learners/{{ c.learner_id }}">{{ c.learner_name }}</a></th>
+          <td>{{ c.course_name }}</td>
+          <td class="nowrap">{{ c.completed_at | uk_date }}</td>
+          <td>{{ c.signer_name }}{% if c.signer_title %}<span class="small block">{{ c.signer_title }}</span>{% endif %}</td>
+          <td>
+            {% if c.is_valid %}<span class="pill pill-active">Valid</span><span class="small block">Issued {{ c.issued_at | uk_date }}</span>
+            {% else %}<span class="pill pill-withdrawn">Revoked</span><span class="small block">{{ c.revoked_at | uk_date }}: {{ c.revoke_reason }}</span>{% endif %}
+          </td>
+          <td class="no-print">
+            <div class="row-actions">
+              <a href="/app/certificates/{{ c.id }}/pdf" target="_blank" rel="noopener">PDF<span class="visually-hidden"> for {{ c.code }} (opens in a new tab)</span></a>
+              {% if c.is_valid and user.role == "admin" %}
+                <a class="danger-link" href="/app/certificates/{{ c.id }}/revoke">Revoke<span class="visually-hidden"> {{ c.code }}</span></a>
+              {% endif %}
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+    <p class="muted">No {{ show if show != "all" else "" }} certificates yet. Certificates are issued from a learner's profile once they've completed a {{ W.course }}.</p>
+  {% endif %}
+</section>
+{% endblock %}

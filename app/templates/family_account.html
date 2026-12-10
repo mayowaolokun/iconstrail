@@ -1,0 +1,47 @@
+{% extends "family_base.html" %}
+{% from "_macros.html" import field, error_summary %}
+{% set field_errors = dict(errors) %}
+
+{% block title %}Your account{% endblock %}
+
+{% block content %}
+<p class="no-print"><a href="/family">← Back to the family area</a></p>
+<h1>Your account</h1>
+
+{% if message %}<div class="notice" role="status"><p>{{ message }}</p></div>{% endif %}
+{{ error_summary(errors) }}
+
+<div class="profile-grid">
+  <section class="panel" aria-labelledby="details-title">
+    <h2 id="details-title">Your details</h2>
+    <form method="post" action="/family/account/details" novalidate>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token(request) }}">
+      {{ field("full_name", "Your full name", values, field_errors, autocomplete="name") }}
+      <div class="field">
+        <label for="email">Email address</label>
+        <p class="hint" id="email-hint">To change your email, contact {{ family.organisation.name }}.</p>
+        <input id="email" type="email" value="{{ family.email }}" readonly aria-describedby="email-hint">
+      </div>
+      <label class="check toggle-row">
+        <input type="checkbox" name="notify_progress" value="1" {% if family.notify_progress %}checked{% endif %} aria-describedby="notify-hint">
+        <span>
+          <strong>Email me about progress</strong>
+          <span class="hint block" id="notify-hint">When a milestone is achieved or a {{ words(family.organisation).course }} is completed.</span>
+        </span>
+      </label>
+      <button class="btn btn-primary" type="submit">Save details</button>
+    </form>
+  </section>
+
+  <section class="panel" aria-labelledby="password-title">
+    <h2 id="password-title">Change password</h2>
+    <form method="post" action="/family/account/password" novalidate>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token(request) }}">
+      {{ field("current_password", "Current password", {}, field_errors, type="password", autocomplete="current-password") }}
+      {{ field("password", "New password", {}, field_errors, type="password", autocomplete="new-password", hint="Use at least 8 characters") }}
+      {{ field("confirm_password", "Confirm new password", {}, field_errors, type="password", autocomplete="new-password") }}
+      <button class="btn btn-primary" type="submit">Change password</button>
+    </form>
+  </section>
+</div>
+{% endblock %}

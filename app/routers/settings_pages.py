@@ -48,6 +48,7 @@ def account(request: Request, user: User | None = Depends(get_optional_user)):
 def account_name(
     request: Request,
     full_name: str = Form(""),
+    job_title: str = Form(""),
     csrf_token: str = Form(""),
     user: User | None = Depends(get_optional_user),
     db: Session = Depends(get_db),
@@ -57,15 +58,27 @@ def account_name(
     check_csrf(request, csrf_token)
 
     new_name = full_name.strip()
+    new_title = job_title.strip()
+    values = {"full_name": new_name, "job_title": new_title}
+    errors = []
     if not 2 <= len(new_name) <= 200:
-        return account_page(request, user, {"full_name": new_name},
-                            [("full_name", "Your name: use between 2 and 200 characters.")],
-                            status_code=status.HTTP_400_BAD_REQUEST)
+        errors.append(("full_name", "Your name: use between 2 and 200 characters."))
+    if len(new_title) > 100:
+        errors.append(("job_title", "Job title: use 100 characters or fewer."))
+    if errors:
+        return account_page(request, user, values, errors, status_code=status.HTTP_400_BAD_REQUEST)
+
+    changes = []
     if new_name != user.full_name:
-        log_activity(db, user, "account.name_changed", f"{user.full_name} changed their name to {new_name}")
+        changes.append(f"changed their name to {new_name}")
         user.full_name = new_name
+    if (new_title or None) != user.job_title:
+        changes.append(f"set their job title to '{new_title}'" if new_title else "removed their job title")
+        user.job_title = new_title or None
+    if changes:
+        log_activity(db, user, "account.details_changed", f"{user.full_name} " + " and ".join(changes))
         db.commit()
-        flash(request, "Your name has been updated.")
+        flash(request, "Your details have been updated.")
     return redirect("/app/account")
 
 
@@ -317,4 +330,4 @@ def revoke_invite(request: Request, invite_id: int, csrf_token: str = Form(""),
         db.delete(invite)
         db.commit()
         flash(request, f"The invite for {invite.email} has been revoked.")
-    return redirect("/app/staff")
+    return redirect("/app/staff")

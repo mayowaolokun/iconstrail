@@ -1,0 +1,26 @@
+{% extends "family_base.html" %}
+{% from "_macros.html" import field, error_summary %}
+{% set field_errors = dict(errors) %}
+
+{% block title %}Family sign in{% endblock %}
+
+{% block content %}
+<div class="auth-card">
+  <h1>Family sign in</h1>
+  <p class="lead">For parents and carers invited by their child's club or school.</p>
+
+  {% if message %}<div class="notice" role="status"><p>{{ message }}</p></div>{% endif %}
+  {{ error_summary(errors) }}
+
+  <form method="post" action="/family/login" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token(request) }}">
+    {{ field("email", "Email address", values, field_errors, type="email", autocomplete="email") }}
+    {{ field("password", "Password", values, field_errors, type="password", autocomplete="current-password") }}
+    <p class="forgot"><a href="/family/forgot-password">Forgot your password?</a></p>
+    <button class="btn btn-primary btn-block" type="submit">Sign in</button>
+  </form>
+
+  <p class="auth-switch">No account yet? You need an invite link from your child's organisation.</p>
+  <p class="auth-switch">Staff member? <a href="/login">Sign in here</a></p>
+</div>
+{% endblock %}

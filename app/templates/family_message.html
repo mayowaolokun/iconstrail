@@ -1,0 +1,11 @@
+{% extends "family_base.html" %}
+
+{% block title %}{{ heading }}{% endblock %}
+
+{% block content %}
+<div class="auth-card">
+  <h1>{{ heading }}</h1>
+  {% for p in paragraphs %}<p>{{ p }}</p>{% endfor %}
+  {% if link %}<p><a class="btn btn-primary" href="{{ link[0] }}">{{ link[1] }}</a></p>{% endif %}
+</div>
+{% endblock %}

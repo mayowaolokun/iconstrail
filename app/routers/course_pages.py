@@ -18,7 +18,7 @@ from app.models import (
 )
 from app.routers.learner_pages import ACTIVITY_LIMIT, flash, flash_error, pop_error, pop_flash
 from app.routers.pages import forbidden, redirect
-from app.templating import templates
+from app.templating import templates, words
 
 router = APIRouter(prefix="/app/courses", include_in_schema=False)
 
@@ -77,21 +77,22 @@ def renumber(course: Track) -> None:
         milestone.position = position
 
 
-def milestone_title_error(titles: list[str], existing: list[str]) -> str | None:
+def milestone_title_error(titles: list[str], existing: list[str], W: dict) -> str | None:
     if any(len(t) < 2 or len(t) > 200 for t in titles):
         return "Milestones: each one needs between 2 and 200 characters."
     lowered = [t.lower() for t in titles]
     taken = {e.lower() for e in existing}
     if len(set(lowered)) != len(lowered) or any(t in taken for t in lowered):
-        return "Milestones: each one needs a different name from the others on this course."
+        return f"Milestones: each one needs a different name from the others on this {W['course']}."
     return None
 
 
-def course_name_error(db: Session, organisation_id: int, name: str, exclude_id: int | None = None) -> str | None:
+def course_name_error(db: Session, organisation_id: int, name: str, W: dict,
+                      exclude_id: int | None = None) -> str | None:
     if len(name) < 2:
-        return "Course name: use at least 2 characters."
+        return f"{W['Course']} name: use at least 2 characters."
     if len(name) > 100:
-        return "Course name: use 100 characters or fewer."
+        return f"{W['Course']} name: use 100 characters or fewer."
     query = select(Track.id).where(
         Track.organisation_id == organisation_id,
         func.lower(Track.name) == name.lower(),
@@ -99,8 +100,17 @@ def course_name_error(db: Session, organisation_id: int, name: str, exclude_id: 
     if exclude_id:
         query = query.where(Track.id != exclude_id)
     if db.scalar(query):
-        return "Course name: you already have a course with this name."
+        return f"{W['Course']} name: you already have a {W['course']} with this name."
     return None
+
+
+def active_staff(db: Session, user: User) -> list[User]:
+    """Everyone in this organisation who can sign in, for choosing a course lead."""
+    return db.scalars(
+        select(User)
+        .where(User.organisation_id == user.organisation_id, User.is_active.is_(True))
+        .order_by(User.full_name)
+    ).all()
 
 
 def course_usage(db: Session, course: Track) -> dict:
@@ -199,17 +209,18 @@ def course_create(
         return blocked
     check_csrf(request, csrf_token)
 
+    W = words(user.organisation)
     values = {"name": name.strip(), "description": description.strip(), "milestones": milestones}
     titles = parse_milestones(milestones)
     errors: list[tuple[str, str]] = []
 
-    if error := course_name_error(db, user.organisation_id, values["name"]):
+    if error := course_name_error(db, user.organisation_id, values["name"], W):
         errors.append(("name", error))
     if len(values["description"]) > 2000:
         errors.append(("description", "Description: use 2,000 characters or fewer."))
     if len(titles) > MAX_MILESTONES:
         errors.append(("milestones", f"Milestones: add up to {MAX_MILESTONES}. You can add more later."))
-    elif error := milestone_title_error(titles, []):
+    elif error := milestone_title_error(titles, [], W):
         errors.append(("milestones", error))
 
     if errors:
@@ -225,7 +236,7 @@ def course_create(
     for position, title in enumerate(titles, start=1):
         db.add(Milestone(track_id=course.id, title=title, position=position))
     log_activity(db, user, "course.created",
-                 f"Created course '{course.name}' with {len(titles)} milestone{'' if len(titles) == 1 else 's'}",
+                 f"Created {W['course']} '{course.name}' with {len(titles)} milestone{'' if len(titles) == 1 else 's'}",
                  track=course)
     db.commit()
 
@@ -314,8 +325,9 @@ def course_edit(request: Request, course_id: int,
     if course is None:
         return not_found(request, user)
     return templates.TemplateResponse(request, "course_edit.html", {
-        "user": user, "course": course,
-        "values": {"name": course.name, "description": course.description or ""},
+        "user": user, "course": course, "staff": active_staff(db, user),
+        "values": {"name": course.name, "description": course.description or "",
+                   "lead_user_id": course.lead_user_id or ""},
         "errors": [],
     })
 
@@ -326,6 +338,7 @@ def course_update(
     course_id: int,
     name: str = Form(""),
     description: str = Form(""),
+    lead_user_id: str = Form(""),
     csrf_token: str = Form(""),
     user: User | None = Depends(get_optional_user),
     db: Session = Depends(get_db),
@@ -337,15 +350,21 @@ def course_update(
     if course is None:
         return not_found(request, user)
 
-    values = {"name": name.strip(), "description": description.strip()}
+    W = words(user.organisation)
+    staff = active_staff(db, user)
+    values = {"name": name.strip(), "description": description.strip(), "lead_user_id": lead_user_id}
     errors: list[tuple[str, str]] = []
-    if error := course_name_error(db, user.organisation_id, values["name"], exclude_id=course.id):
+    if error := course_name_error(db, user.organisation_id, values["name"], W, exclude_id=course.id):
         errors.append(("name", error))
     if len(values["description"]) > 2000:
         errors.append(("description", "Description: use 2,000 characters or fewer."))
+    # Only active staff from this organisation can lead a course
+    lead = next((p for p in staff if str(p.id) == lead_user_id), None)
+    if lead_user_id and lead is None:
+        errors.append(("lead_user_id", f"{W['Course']} lead: choose someone from the list."))
     if errors:
         return templates.TemplateResponse(request, "course_edit.html", {
-            "user": user, "course": course, "values": values, "errors": errors,
+            "user": user, "course": course, "staff": staff, "values": values, "errors": errors,
         }, status_code=status.HTTP_400_BAD_REQUEST)
 
     changes = []
@@ -355,11 +374,15 @@ def course_update(
     if (values["description"] or None) != course.description:
         changes.append("description updated")
         course.description = values["description"] or None
+    new_lead_id = lead.id if lead else None
+    if new_lead_id != course.lead_user_id:
+        changes.append(f"lead set to {lead.full_name}" if lead else "lead removed")
+        course.lead_user_id = new_lead_id
 
     if changes:
-        log_activity(db, user, "course.edited", f"Course {', '.join(changes)}", track=course)
+        log_activity(db, user, "course.edited", f"{W['Course']} {', '.join(changes)}", track=course)
         db.commit()
-        flash(request, "Course details saved.")
+        flash(request, f"{W['Course']} details saved.")
     else:
         flash(request, "No changes to save.")
     return redirect(f"/app/courses/{course.id}")
@@ -410,14 +433,15 @@ def milestones_add(
     if course is None:
         return not_found(request, user)
 
+    W = words(user.organisation)
     titles = parse_milestones(milestones)
     current = active_milestones(course)
     if not titles:
         error = "Milestones: type at least one milestone."
     elif len(current) + len(titles) > MAX_MILESTONES:
-        error = f"Milestones: a course can have up to {MAX_MILESTONES}. It has {len(current)} now."
+        error = f"Milestones: a {W['course']} can have up to {MAX_MILESTONES}. It has {len(current)} now."
     else:
-        error = milestone_title_error(titles, [m.title for m in current])
+        error = milestone_title_error(titles, [m.title for m in current], W)
     if error:
         return milestones_page(request, db, user, course, {"milestones": milestones},
                                [("milestones", error)], status_code=status.HTTP_400_BAD_REQUEST)
@@ -455,7 +479,7 @@ def milestone_rename(
     if new_title == milestone.title:
         return redirect(f"/app/courses/{course.id}/milestones")
     others = [m.title for m in active_milestones(course) if m.id != milestone.id]
-    if error := milestone_title_error([new_title], others):
+    if error := milestone_title_error([new_title], others, words(user.organisation)):
         flash_error(request, error)
         return redirect(f"/app/courses/{course.id}/milestones")
 
@@ -586,7 +610,7 @@ def milestone_restore(
 
     current = active_milestones(course)
     if len(current) >= MAX_MILESTONES:
-        flash_error(request, f"This course already has {MAX_MILESTONES} milestones. Remove one first.")
+        flash_error(request, f"This {words(user.organisation)['course']} already has {MAX_MILESTONES} milestones. Remove one first.")
         return redirect(f"/app/courses/{course.id}/milestones")
     if milestone.title.lower() in {m.title.lower() for m in current}:
         flash_error(request, f"There's already an active milestone called '{milestone.title}'. Rename it first.")
@@ -610,16 +634,17 @@ def course_archive_confirm(request: Request, course_id: int,
     course = get_course(db, course_id, user.organisation_id)
     if course is None or not course.is_active:
         return not_found(request, user)
+    W = words(user.organisation)
     return templates.TemplateResponse(request, "confirm.html", {
         "user": user,
         "heading": f"Archive '{course.name}'?",
         "points": [
-            "The course will no longer appear when enrolling learners or creating sessions.",
+            f"The {W['course']} will no longer appear when enrolling learners or creating sessions.",
             "All enrolments, milestones and progress are kept, and still count in reports.",
-            "You can restore the course at any time.",
+            f"You can restore the {W['course']} at any time.",
         ],
         "action": f"/app/courses/{course.id}/archive",
-        "button": "Archive course",
+        "button": f"Archive {W['course']}",
         "cancel": f"/app/courses/{course.id}",
     })
 
@@ -634,7 +659,7 @@ def course_archive(request: Request, course_id: int, csrf_token: str = Form(""),
     if course is None or not course.is_active:
         return not_found(request, user)
     course.is_active = False
-    log_activity(db, user, "course.archived", f"Archived course '{course.name}'", track=course)
+    log_activity(db, user, "course.archived", f"Archived {words(user.organisation)['course']} '{course.name}'", track=course)
     db.commit()
     flash(request, f"{course.name} has been archived.")
     return redirect(f"/app/courses/{course.id}")
@@ -650,7 +675,7 @@ def course_restore(request: Request, course_id: int, csrf_token: str = Form(""),
     if course is None or course.is_active:
         return not_found(request, user)
     course.is_active = True
-    log_activity(db, user, "course.restored", f"Restored course '{course.name}'", track=course)
+    log_activity(db, user, "course.restored", f"Restored {words(user.organisation)['course']} '{course.name}'", track=course)
     db.commit()
     flash(request, f"{course.name} has been restored.")
     return redirect(f"/app/courses/{course.id}")
@@ -664,20 +689,21 @@ def course_delete_confirm(request: Request, course_id: int,
     course = get_course(db, course_id, user.organisation_id)
     if course is None:
         return not_found(request, user)
+    W = words(user.organisation)
     usage = course_usage(db, course)
     if usage["enrolments"] or usage["sessions"]:
-        flash_error(request, "This course has enrolments or sessions, so it can't be deleted. Archive it instead.")
+        flash_error(request, f"This {W['course']} has enrolments or sessions, so it can't be deleted. Archive it instead.")
         return redirect(f"/app/courses/{course.id}")
     return templates.TemplateResponse(request, "confirm.html", {
         "user": user,
         "heading": f"Delete '{course.name}' permanently?",
         "points": [
-            "No learners or sessions use this course, so it can be deleted.",
-            "The course and its milestones will be removed. This can't be undone.",
+            f"No learners or sessions use this {W['course']}, so it can be deleted.",
+            f"The {W['course']} and its milestones will be removed. This can't be undone.",
             "The activity log keeps a record that it was deleted.",
         ],
         "action": f"/app/courses/{course.id}/delete",
-        "button": "Delete course",
+        "button": f"Delete {W['course']}",
         "cancel": f"/app/courses/{course.id}",
         "danger": True,
     })
@@ -692,16 +718,17 @@ def course_delete(request: Request, course_id: int, csrf_token: str = Form(""),
     course = get_course(db, course_id, user.organisation_id)
     if course is None:
         return not_found(request, user)
+    W = words(user.organisation)
     usage = course_usage(db, course)
     if usage["enrolments"] or usage["sessions"]:
-        flash_error(request, "This course has enrolments or sessions, so it can't be deleted. Archive it instead.")
+        flash_error(request, f"This {W['course']} has enrolments or sessions, so it can't be deleted. Archive it instead.")
         return redirect(f"/app/courses/{course.id}")
 
     name = course.name
     for milestone in list(course.milestones):
         db.delete(milestone)
     db.delete(course)
-    log_activity(db, user, "course.deleted", f"Deleted course '{name}'")
+    log_activity(db, user, "course.deleted", f"Deleted {W['course']} '{name}'")
     db.commit()
     flash(request, f"{name} has been deleted.")
-    return redirect("/app/courses")
+    return redirect("/app/courses")

@@ -1,26 +1,28 @@
 {% extends "base.html" %}
 {% from "_macros.html" import field, error_summary %}
 {% set field_errors = dict(errors) %}
+{% set W = words(user.organisation) %}
 
-{% block title %}Create course{% endblock %}
+{% block title %}Create {{ W.course }}{% endblock %}
 
 {% block content %}
-<p><a href="/app/courses">← Back to courses</a></p>
+<p><a href="/app/courses">← Back to {{ W.courses }}</a></p>
 
 <div class="auth-card form-card">
-  <h1>Create a course</h1>
-  <p class="lead">Add the course and the milestones learners will work towards.</p>
+  <h1>Create a {{ W.course }}</h1>
+  <p class="lead">Add the {{ W.course }} and the milestones learners will work towards.</p>
 
   {{ error_summary(errors) }}
 
   <form method="post" action="/app/courses/new" novalidate>
     <input type="hidden" name="csrf_token" value="{{ csrf_token(request) }}">
 
-    {{ field("name", "Course name", values, field_errors, autocomplete="off", hint="For example, Scratch for Beginners or Python Level 1") }}
+    {{ field("name", W.Course ~ " name", values, field_errors, autocomplete="off",
+             hint="For example, Scratch for Beginners, Python Level 1 or Year 7 Blue") }}
 
     <div class="field{% if field_errors.get('description') %} field-has-error{% endif %}">
       <label for="description">Description (optional)</label>
-      <p class="hint" id="description-hint">What the course covers and who it's for.</p>
+      <p class="hint" id="description-hint">What the {{ W.course }} covers and who it's for.</p>
       {% if field_errors.get('description') %}<p class="field-error" id="description-error"><span class="visually-hidden">Error: </span>{{ field_errors['description'] }}</p>{% endif %}
       <textarea id="description" name="description" rows="3"
         aria-describedby="description-hint{% if field_errors.get('description') %} description-error{% endif %}"
@@ -38,7 +40,7 @@
       <p class="small" id="milestone-count" aria-live="polite"></p>
     </div>
 
-    <button class="btn btn-primary btn-block" type="submit">Create course</button>
+    <button class="btn btn-primary btn-block" type="submit">Create {{ W.course }}</button>
   </form>
 </div>
 

@@ -1,6 +1,7 @@
+import secrets
 from datetime import date, datetime, time, timedelta, timezone
 
-from fastapi import APIRouter, Depends, Form, Request, status
+from fastapi import APIRouter, BackgroundTasks, Depends, Form, Query, Request, status
 from fastapi.responses import JSONResponse
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -10,15 +11,16 @@ from app.config import settings
 from app.csrf import check_csrf
 from app.database import get_db
 from app.dependencies import get_optional_user
+from app.family_notify import send_cancellation_email
+from app.filters import chosen_courses, course_label, course_query
 from app.models import Attendance, Enrolment, Learner, LearningSession, Track, User
 from app.qr import qr_svg
 from app.routers.learner_pages import active_tracks, flash, flash_error, not_found, pop_error, pop_flash
 from app.routers.pages import redirect
-from app.templating import UK, templates, uk_time
+from app.templating import UK, duration, templates, uk_time, words
 
 router = APIRouter(prefix="/app/sessions", include_in_schema=False)
 
-CHECK_IN_MINUTES = 60
 MAX_REPEAT = 20
 MAX_NOTE = 500
 SHARED_DEVICE_LIMIT = 3  # one phone checking in this many learners gets flagged for staff
@@ -126,6 +128,7 @@ def register_rows(db: Session, s: LearningSession) -> list[dict]:
         })
     return rows
 
+
 def count_marks(rows: list[dict]) -> dict:
     counts = {"present": 0, "late": 0, "absent": 0, "unmarked": 0}
     for row in rows:
@@ -173,7 +176,8 @@ def parse_session_form(db, user, title, track_id, day, start_time, end_time, loc
         choices = course_choices(db, user, current_track)
         parsed["course"] = next((t for t in choices if str(t.id) == track_id), None)
         if parsed["course"] is None:
-            errors.append(("track_id", "Course: choose a course from the list."))
+            W = words(user.organisation)
+            errors.append(("track_id", f"{W['Course']}: choose a {W['course']} from the list."))
 
     try:
         parsed["day"] = date.fromisoformat(day)
@@ -211,7 +215,7 @@ def parse_session_form(db, user, title, track_id, day, start_time, end_time, loc
 def session_list(
     request: Request,
     view: str = "upcoming",
-    track: str = "",
+    track: list[str] = Query(default=[]),
     user: User | None = Depends(get_optional_user),
     db: Session = Depends(get_db),
 ):
@@ -230,9 +234,11 @@ def session_list(
         query = query.where(LearningSession.is_cancelled.is_(False), LearningSession.starts_at >= today) \
                      .order_by(LearningSession.starts_at)
 
-    track_id = int(track) if track.isdigit() else None
-    if track_id:
-        query = query.where(LearningSession.track_id == track_id)
+    # Sessions for any of the chosen courses
+    tracks = active_tracks(db, user.organisation_id)
+    chosen = chosen_courses(track, tracks)
+    if chosen:
+        query = query.where(LearningSession.track_id.in_([c.id for c in chosen]))
     sessions = db.scalars(query.limit(500)).all()
 
     ids = [s.id for s in sessions]
@@ -249,8 +255,10 @@ def session_list(
         "sessions": sessions,
         "attended": attended,
         "view": view,
-        "tracks": active_tracks(db, user.organisation_id),
-        "track_id": track_id,
+        "tracks": tracks,
+        "chosen": chosen,
+        "course_qs": course_query(chosen),
+        "course_label": course_label(chosen, words(user.organisation)["courses"]),
         "message": pop_flash(request),
     })
 
@@ -468,12 +476,12 @@ def check_in_start(request: Request, session_id: int, csrf_token: str = Form("")
         flash_error(request, "This session is cancelled, so check-in can't be opened.")
         return redirect(f"/app/sessions/{s.id}")
 
-    import secrets
+    minutes = s.organisation.check_in_minutes  # set by admins on the Settings page
     s.check_in_token = secrets.token_urlsafe(24)
-    s.check_in_expires_at = utc_now() + timedelta(minutes=CHECK_IN_MINUTES)
+    s.check_in_expires_at = utc_now() + timedelta(minutes=minutes)
     log_activity(db, user, "checkin.opened", f"Opened QR check-in for {session_label(s)}", track=s.track)
     db.commit()
-    flash(request, "Check-in is open for 1 hour.")
+    flash(request, f"Check-in is open for {duration(minutes)}.")
     return redirect(f"/app/sessions/{s.id}")
 
 
@@ -582,7 +590,8 @@ def session_cancel_form(request: Request, session_id: int,
 
 
 @router.post("/{session_id}/cancel")
-def session_cancel(request: Request, session_id: int, note: str = Form(""), csrf_token: str = Form(""),
+def session_cancel(request: Request, session_id: int, background_tasks: BackgroundTasks,
+                   note: str = Form(""), csrf_token: str = Form(""),
                    user: User | None = Depends(get_optional_user), db: Session = Depends(get_db)):
     if user is None:
         return redirect("/login")
@@ -603,6 +612,8 @@ def session_cancel(request: Request, session_id: int, note: str = Form(""), csrf
     log_activity(db, user, "session.cancelled",
                  f"Cancelled {session_label(s)}" + (f". Reason: {note}" if note else ""), track=s.track)
     db.commit()
+    # Families of expected learners are told straight away (future sessions only)
+    background_tasks.add_task(send_cancellation_email, s.id)
     flash(request, "Session cancelled. It's kept in the Cancelled tab and can be restored.")
     return redirect(f"/app/sessions/{s.id}")
 
@@ -621,4 +632,4 @@ def session_restore(request: Request, session_id: int, csrf_token: str = Form(""
     log_activity(db, user, "session.restored", f"Restored {session_label(s)}", track=s.track)
     db.commit()
     flash(request, "Session restored.")
-    return redirect(f"/app/sessions/{s.id}")
+    return redirect(f"/app/sessions/{s.id}")

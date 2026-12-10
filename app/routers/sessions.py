@@ -28,8 +28,6 @@ from app.schemas import (
 
 router = APIRouter(prefix="/sessions", tags=["sessions"])
 
-CHECK_IN_HOURS = 1
-
 
 def get_org_session(
     db: Session, session_id: int, organisation_id: int
@@ -128,7 +126,7 @@ def open_check_in(
     learning_session = get_org_session(db, session_id, user.organisation_id)
     learning_session.check_in_token = secrets.token_urlsafe(24)
     learning_session.check_in_expires_at = datetime.now(timezone.utc) + timedelta(
-        hours=CHECK_IN_HOURS
+        minutes=learning_session.organisation.check_in_minutes
     )
     db.commit()
 

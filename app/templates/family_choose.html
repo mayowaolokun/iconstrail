@@ -1,0 +1,24 @@
+{% extends "family_base.html" %}
+
+{% block title %}Choose an organisation{% endblock %}
+
+{% block content %}
+<div class="auth-card">
+  <h1>Which organisation?</h1>
+  <p class="lead">Your email is used at more than one organisation. Choose the one to open.</p>
+  <form method="post" action="/family/login/choose">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token(request) }}">
+    <fieldset class="field">
+      <legend class="visually-hidden">Organisation</legend>
+      {% for m in accounts %}
+      <label class="radio">
+        <input type="radio" name="member_id" value="{{ m.id }}" {% if loop.first %}checked{% endif %}>
+        <span><strong>{{ m.organisation.name }}</strong></span>
+      </label>
+      {% endfor %}
+    </fieldset>
+    <button class="btn btn-primary btn-block" type="submit">Continue</button>
+  </form>
+  <p class="auth-switch">You can switch by signing out and in again.</p>
+</div>
+{% endblock %}

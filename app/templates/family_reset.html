@@ -1,0 +1,18 @@
+{% extends "family_base.html" %}
+{% from "_macros.html" import field, error_summary %}
+{% set field_errors = dict(errors) %}
+
+{% block title %}Choose a new password{% endblock %}
+
+{% block content %}
+<div class="auth-card">
+  <h1>Choose a new password</h1>
+  {{ error_summary(errors) }}
+  <form method="post" action="/family/reset-password/{{ token }}" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token(request) }}">
+    {{ field("password", "New password", values, field_errors, type="password", autocomplete="new-password", hint="Use at least 8 characters") }}
+    {{ field("confirm_password", "Confirm new password", values, field_errors, type="password", autocomplete="new-password") }}
+    <button class="btn btn-primary btn-block" type="submit">Save password and sign in</button>
+  </form>
+</div>
+{% endblock %}

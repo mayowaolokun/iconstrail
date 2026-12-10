@@ -15,6 +15,8 @@ LINE = (221, 226, 229)
 SUPPRESS_BELOW = 5  # groups smaller than this are shown as "<5" in shared reports
 PAGE_WIDTH = 180    # A4 width (210 mm) minus 15 mm margins each side
 
+DEFAULT_WORDS = {"Course": "Course", "Courses": "Courses", "course": "course", "courses": "courses"}
+
 
 # ---------- Small helpers ----------
 
@@ -171,7 +173,9 @@ class ImpactPDF(FPDF):
 # ---------- The report ----------
 
 def build_report(*, org_name: str, start: date, end: date, course_name: str | None,
-                 data: dict, changes: dict, prev_start: date, prev_end: date) -> bytes:
+                 data: dict, changes: dict, prev_start: date, prev_end: date,
+                 course_words: dict | None = None) -> bytes:
+    W = course_words or DEFAULT_WORDS
     period = f"{start:%d %b %Y} to {end:%d %b %Y}"
     k = data["kpis"]
 
@@ -197,7 +201,7 @@ def build_report(*, org_name: str, start: date, end: date, course_name: str | No
     pdf.set_xy(37, 28)
     pdf.set_font("Helvetica", "", 9.5)
     pdf.set_text_color(*GREY)
-    scope = f"{period}  ·  {course_name}" if course_name else f"{period}  ·  All courses"
+    scope = f"{period}  ·  {course_name}" if course_name else f"{period}  ·  All {W['courses']}"
     pdf.cell(0, 5, safe(scope))
     pdf.set_draw_color(*JADE)
     pdf.set_line_width(0.6)
@@ -220,7 +224,8 @@ def build_report(*, org_name: str, start: date, end: date, course_name: str | No
         ("New enrolments" if course_name else "New learners", str(k["new_learners"]),
          change_text(changes.get("new_learners"))),
         ("Milestones achieved", str(k["milestones"]), change_text(changes.get("milestones"))),
-        ("Courses completed", str(k["completed"]), "All milestones achieved"),
+        (f"{W['Courses']} completed", str(k["completed"]),
+         f"{k['certificates']} certificate{'' if k['certificates'] == 1 else 's'} issued"),
         ("Returning learners", pct(k["returning_rate"]), "Attended 2 or more sessions"),
     ])
 
@@ -231,7 +236,7 @@ def build_report(*, org_name: str, start: date, end: date, course_name: str | No
     short = [datetime.strptime(m["key"], "%Y-%m").strftime("%b %y") for m in months]
     pdf.bar_chart(short, [m["check_ins"] for m in months])
     pdf.table(
-        ["Month", "Active learners", "Check-ins", "New learners" if not course_name else "New enrolments", "Milestones"],
+        ["Month", "Active learners", "Check-ins", "New enrolments" if course_name else "New learners", "Milestones"],
         [[m["label"], m["active"], m["check_ins"], m["new"], m["milestones"]] for m in months],
         [52, 32, 32, 32, 32],
         ["L", "R", "R", "R", "R"],
@@ -254,25 +259,26 @@ def build_report(*, org_name: str, start: date, end: date, course_name: str | No
         pdf.table(["Age band", "Active learners", "Attendance rate", "Average progress"],
                   rows, [60, 40, 40, 40], ["L", "R", "R", "R"])
 
-    # Courses, with small groups protected
+    # Courses (or the organisation's word for them), with small groups protected
     if data["courses"]:
-        pdf.heading("Courses")
+        pdf.heading(W["Courses"])
         rows = []
         for c in data["courses"]:
             hide = 0 < c["active_learners"] < SUPPRESS_BELOW
             rows.append([
                 c["name"], small(c["active_learners"]), c["sessions"], c["check_ins"],
-                "-" if hide else pct(c["attendance_rate"]), c["milestones"], c["completed"],
+                "-" if hide else pct(c["attendance_rate"]), c["milestones"], c["completed"], c["certificates"],
             ])
-        pdf.table(["Course", "Learners", "Sessions", "Check-ins", "Attendance", "Milestones", "Completed"],
-                  rows, [54, 20, 20, 22, 22, 22, 20], ["L", "R", "R", "R", "R", "R", "R"])
+        pdf.table([W["Course"], "Learners", "Sessions", "Check-ins", "Attendance", "Milestones", "Completed",
+                   "Certificates"],
+                  rows, [44, 17, 17, 19, 20, 20, 21, 22], ["L", "R", "R", "R", "R", "R", "R", "R"])
 
     # Outcomes
     out = data["outcomes"]
     pdf.heading("Enrolment outcomes")
     pdf.table(["Outcome", "Enrolments"],
               [["Completed (all milestones achieved)", out["completed"]],
-               ["Transferred to another course", out["transferred"]],
+               [f"Transferred to another {W['course']}", out["transferred"]],
                ["Withdrawn", out["withdrawn"]]],
               [140, 40], ["L", "R"])
 
@@ -283,7 +289,10 @@ def build_report(*, org_name: str, start: date, end: date, course_name: str | No
         "Sessions held: sessions that started in the period. Cancelled sessions are never counted.",
         "Attendance rate: present plus late, as a share of all register marks taken. Learners with no mark are not counted.",
         "Milestones achieved: milestones recorded for learners during the period.",
-        "Courses completed: enrolments marked completed, which requires every milestone on the course to be achieved.",
+        f"{W['Courses']} completed: enrolments marked completed, which requires every milestone on the "
+        f"{W['course']} to be achieved.",
+        "Certificates: certificates issued in the period that have not been revoked. Each can be "
+        "checked by anyone at the verification page printed on it.",
         "Returning learners: the share of active learners who attended two or more sessions.",
         "Comparisons are with the period of the same length immediately before this one.",
         "To protect individuals, any group of fewer than 5 learners is shown as <5 and its rates are hidden. "
@@ -291,4 +300,4 @@ def build_report(*, org_name: str, start: date, end: date, course_name: str | No
     ]:
         pdf.note(f"·  {line}")
 
-    return bytes(pdf.output())
+    return bytes(pdf.output())

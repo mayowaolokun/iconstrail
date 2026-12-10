@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+
+{% block title %}Families{% endblock %}
+
+{% block content %}
+{% set open_members = members | selectattr("is_active") | list %}
+<p class="no-print"><a href="/app">← Back to home</a></p>
+
+<div class="page-head">
+  <div>
+    <h1>Families</h1>
+    <p class="lead">{{ user.organisation.name }} · family accounts and consent records</p>
+  </div>
+  <div class="head-actions no-print">
+    <button class="btn btn-ghost" type="button" onclick="window.print()">Print</button>
+    <a class="btn btn-primary" href="/app/families/consent.csv">Download consent records (CSV)</a>
+  </div>
+</div>
+
+{% if message %}<div class="notice no-print" role="status"><p>{{ message }}</p></div>{% endif %}
+{% if error %}<div class="error-summary no-print" role="alert"><p>{{ error }}</p></div>{% endif %}
+
+{% if not user.organisation.family_access %}
+<div class="notice" role="status">
+  <p><strong>Family access is turned off.</strong> Nobody can sign in to the family area until it's turned on in
+    <a href="/app/settings#family-title">Settings</a>. These records are kept.</p>
+</div>
+{% endif %}
+
+<p class="print-only print-meta">Printed {{ uk_now() }}</p>
+
+<ul class="stat-row">
+  <li><span class="stat-value">{{ open_members|length }}</span><span class="stat-label">Open family accounts</span></li>
+  <li><span class="stat-value">{{ connected_learners }}</span><span class="stat-label">Learners with family connected</span></li>
+  <li><span class="stat-value">{{ waiting }}</span><span class="stat-label">Invites waiting</span></li>
+</ul>
+
+<section class="panel" aria-labelledby="families-title">
+  <h2 id="families-title">Family accounts</h2>
+  <p class="small no-print">To invite a parent or carer, open the learner's profile and choose <strong>Manage family access</strong>.</p>
+  {% if members %}
+  <div class="table-wrap" role="region" aria-labelledby="families-title" tabindex="0">
+    <table class="table register">
+      <thead>
+        <tr>
+          <th scope="col" class="num">No.</th>
+          <th scope="col">Name</th>
+          <th scope="col">Email</th>
+          <th scope="col">Connected to</th>
+          <th scope="col">Progress emails</th>
+          <th scope="col">Last signed in</th>
+          <th scope="col">Status</th>
+          <th scope="col" class="no-print">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for m in members %}
+        {% set current = m.links | selectattr("is_active") | list %}
+        <tr>
+          <td class="num">{{ loop.index }}</td>
+          <th scope="row" class="name-cell">{{ m.full_name }}</th>
+          <td><a href="mailto:{{ m.email }}">{{ m.email }}</a></td>
+          <td>
+            {% for link in current %}
+              <span class="block"><a href="/app/learners/{{ link.learner.id }}/family">{{ link.learner.display_name }}</a>
+                <span class="small">· {{ relationship_label(link.relationship_type) }} · consent {{ link.consent_at | uk_date if link.consent_at else "not recorded" }}</span></span>
+            {% else %}
+              <span class="muted">No one at the moment</span>
+            {% endfor %}
+          </td>
+          <td>{{ "On" if m.notify_progress else "Off" }}</td>
+          <td class="nowrap">{{ m.last_login_at | uk_datetime if m.last_login_at else "Not yet" }}</td>
+          <td>
+            {% if m.is_active %}<span class="pill pill-active">Open</span>
+            {% else %}<span class="pill pill-withdrawn">Closed</span>{% endif %}
+          </td>
+          <td class="no-print">
+            {% if m.is_active %}
+              <a class="danger-link" href="/app/families/{{ m.id }}/close">Close account<span class="visually-hidden"> for {{ m.full_name }}</span></a>
+            {% else %}
+              <form method="post" action="/app/families/{{ m.id }}/reopen">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token(request) }}">
+                <button class="link-button" type="submit">Reopen<span class="visually-hidden"> account for {{ m.full_name }}</span></button>
+              </form>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+    <p class="muted">No family accounts yet. They appear here once a parent or carer accepts an invite.</p>
+  {% endif %}
+</section>
+{% endblock %}

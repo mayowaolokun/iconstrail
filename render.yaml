@@ -1,0 +1,39 @@
+# Render Blueprint: creates the IconsTrail web service and its database together.
+# In Render: New > Blueprint > choose this repository. Prices are Render's, billed by them.
+services:
+  - type: web
+    name: iconstrail
+    runtime: python
+    region: frankfurt            # EU data centre, closest to the UK
+    plan: 0.5c-512mb             # always on; the free plan sleeps and blocks email ports
+    buildCommand: pip install -r requirements.txt
+    # Runs before each new version goes live; if a migration fails, the old version keeps running
+    preDeployCommand: python -m alembic upgrade head
+    # --proxy-headers lets the app see that visitors use https (Render handles the certificate)
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips "*"
+    healthCheckPath: /health
+    autoDeploy: true             # each push to the main branch deploys
+    envVars:
+      - key: ENVIRONMENT
+        value: production
+      - key: DATABASE_URL
+        fromDatabase:
+          name: iconstrail-db
+          property: connectionString
+      - key: SECRET_KEY
+        generateValue: true      # Render makes a strong random key; you never see or type it
+      - key: SESSION_HTTPS_ONLY
+        value: "true"
+      - key: MAIL_API_KEY        # your Brevo API key, entered in the Render dashboard
+        sync: false
+      - key: MAIL_FROM           # for example: Goldthorpe Code Club <you@yourdomain.co.uk>
+        sync: false
+
+databases:
+  - name: iconstrail-db
+    region: frankfurt
+    plan: 0.1c-256mb             # smallest paid database: never expires, has daily backups
+    postgresMajorVersion: "17"
+    databaseName: iconstrail
+    user: iconstrail
+    ipAllowList: []              # only the web service can connect; nothing from the internet

@@ -1,19 +1,20 @@
 {% extends "base.html" %}
+{% set W = words(user.organisation) %}
 
-{% block title %}Courses{% endblock %}
+{% block title %}{{ W.Courses }}{% endblock %}
 
 {% block content %}
 <p class="no-print"><a href="/app">← Back to home</a></p>
 
 <div class="page-head">
   <div>
-    <h1>Courses</h1>
+    <h1>{{ W.Courses }}</h1>
     <p class="lead">{{ user.organisation.name }}</p>
   </div>
   <div class="head-actions no-print">
     <button class="btn btn-ghost" type="button" onclick="window.print()">Print list</button>
     {% if user.role == "admin" %}
-    <a class="btn btn-primary" href="/app/courses/new">Create course</a>
+    <a class="btn btn-primary" href="/app/courses/new">Create {{ W.course }}</a>
     {% endif %}
   </div>
 </div>
@@ -22,25 +23,25 @@
 <div class="notice no-print" role="status"><p>{{ message }}</p></div>
 {% endif %}
 
-<nav class="tabs no-print" aria-label="Which courses to show">
+<nav class="tabs no-print" aria-label="Which {{ W.courses }} to show">
   <a href="/app/courses" {% if show == "active" %}aria-current="page"{% endif %}>Active</a>
   <a href="/app/courses?show=all" {% if show == "all" %}aria-current="page"{% endif %}>All, including archived</a>
 </nav>
 
 <p class="print-only print-meta">
-  Printed {{ uk_now() }} · {{ courses|length }} course{{ "" if courses|length == 1 else "s" }}{% if show == "all" %} (including archived){% endif %}
+  Printed {{ uk_now() }} · {{ courses|length }} {{ W.course if courses|length == 1 else W.courses }}{% if show == "all" %} (including archived){% endif %}
 </p>
 
 {% if courses %}
 <div class="table-wrap" role="region" aria-labelledby="courses-caption" tabindex="0">
   <table class="table register">
     <caption id="courses-caption">
-      {{ courses|length }} {{ "active " if show == "active" else "" }}course{{ "" if courses|length == 1 else "s" }}
+      {{ courses|length }} {{ "active " if show == "active" else "" }}{{ W.course if courses|length == 1 else W.courses }}
     </caption>
     <thead>
       <tr>
         <th scope="col" class="num">No.</th>
-        <th scope="col">Course</th>
+        <th scope="col">{{ W.Course }}</th>
         <th scope="col">Description</th>
         <th scope="col" class="num">Milestones</th>
         <th scope="col" class="num">Learners</th>
@@ -68,12 +69,12 @@
 </div>
 {% else %}
 <div class="panel empty">
-  <h2>No courses yet</h2>
+  <h2>No {{ W.courses }} yet</h2>
   {% if user.role == "admin" %}
-    <p>Create your first course and its milestones, then enrol learners on it.</p>
-    <a class="btn btn-primary" href="/app/courses/new">Create course</a>
+    <p>Create your first {{ W.course }} and its milestones, then enrol learners on it.</p>
+    <a class="btn btn-primary" href="/app/courses/new">Create {{ W.course }}</a>
   {% else %}
-    <p>Your admin hasn't created any courses yet.</p>
+    <p>Your admin hasn't created any {{ W.courses }} yet.</p>
   {% endif %}
 </div>
 {% endif %}

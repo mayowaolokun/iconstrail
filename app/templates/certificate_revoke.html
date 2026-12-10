@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% from "_macros.html" import error_summary %}
+{% set field_errors = dict(errors) %}
+
+{% block title %}Revoke certificate {{ cert.code }}{% endblock %}
+
+{% block content %}
+<div class="auth-card form-card">
+  <h1>Revoke certificate {{ cert.code }}?</h1>
+  <p class="lead">{{ cert.learner_name }} · {{ cert.course_name }} · issued {{ cert.issued_at | uk_date }}</p>
+  <ul class="confirm-points">
+    <li>The verify page will show this certificate as revoked, so it can no longer be relied on.</li>
+    <li>The record and your reason are kept. The reason is only seen by staff, never on the public page.</li>
+    <li>You can then issue a corrected certificate, which gets a new code.</li>
+  </ul>
+
+  {{ error_summary(errors) }}
+  <form method="post" action="/app/certificates/{{ cert.id }}/revoke" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token(request) }}">
+    {% set reason_error = field_errors.get("reason") %}
+    <div class="field{% if reason_error %} field-has-error{% endif %}">
+      <label for="reason">Reason</label>
+      <p class="hint" id="reason-hint">For example "Name misspelt, reissued" or "Issued in error".</p>
+      {% if reason_error %}<p class="field-error" id="reason-error"><span class="visually-hidden">Error: </span>{{ reason_error }}</p>{% endif %}
+      <textarea id="reason" name="reason" rows="3" maxlength="{{ max_reason }}" required
+        aria-describedby="reason-hint{% if reason_error %} reason-error{% endif %}"
+        {% if reason_error %}aria-invalid="true"{% endif %}>{{ values.get("reason", "") }}</textarea>
+    </div>
+    <div class="form-actions">
+      <button class="btn btn-danger" type="submit">Revoke certificate</button>
+      <a href="/app/learners/{{ cert.learner_id }}#course-{{ cert.track_id }}">Cancel</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

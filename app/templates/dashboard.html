@@ -1,4 +1,6 @@
 {% extends "base.html" %}
+{% from "_macros.html" import course_picker %}
+{% set W = words(user.organisation) %}
 
 {% block title %}Impact dashboard{% endblock %}
 
@@ -26,19 +28,19 @@
     <h1>Impact dashboard</h1>
     <p class="lead">
       {{ user.organisation.name }} · {{ start.strftime("%d %b %Y") }} to {{ end.strftime("%d %b %Y") }}
-      {% if course %} · {{ course.name }}{% endif %}
+      · {{ course_label or ("All " ~ W.courses) }}
     </p>
   </div>
-    <div class="head-actions no-print">
+  <div class="head-actions no-print">
     <button class="btn btn-ghost" type="button" onclick="window.print()">Print dashboard</button>
     <a class="btn btn-primary"
-       href="/app/dashboard/report.pdf?preset={{ preset }}&start={{ start.isoformat() }}&end={{ end.isoformat() }}{{ '&track=' ~ course.id if course }}">
+       href="/app/dashboard/report.pdf?preset={{ preset }}&start={{ start.isoformat() }}&end={{ end.isoformat() }}{{ '&' ~ course_qs if course_qs }}">
       Download PDF report
     </a>
   </div>
 </div>
 
-<form class="filters dash-filters no-print" method="get" action="/app/dashboard" aria-label="Dashboard period and course">
+<form class="filters dash-filters no-print" method="get" action="/app/dashboard" aria-label="Dashboard period and {{ W.courses }}">
   <div class="field">
     <label for="preset">Period</label>
     <select id="preset" name="preset">
@@ -55,24 +57,23 @@
     <label for="end">To</label>
     <input id="end" name="end" type="date" value="{{ end.isoformat() }}">
   </div>
-  <div class="field">
-    <label for="track">Course</label>
-    <select id="track" name="track">
-      <option value="">All courses</option>
-      {% for t in tracks %}
-      <option value="{{ t.id }}" {% if course and t.id == course.id %}selected{% endif %}>{{ t.name }}</option>
-      {% endfor %}
-    </select>
-  </div>
+  {{ course_picker(tracks, chosen, W, id="dash-courses") }}
   <div class="filter-actions">
     <button class="btn btn-primary" type="submit">Update</button>
+    {% if chosen or preset != "last_3" %}<a href="/app/dashboard">Reset</a>{% endif %}
   </div>
 </form>
+
+{% if chosen|length > 1 %}
+<ul class="filter-chips no-print" aria-label="{{ W.Courses }} included">
+  {% for c in chosen %}<li>{{ c.name }}</li>{% endfor %}
+</ul>
+{% endif %}
 
 {% if range_error %}<div class="error-summary no-print" role="alert"><p>{{ range_error }} Showing the last 3 months instead.</p></div>{% endif %}
 
 <p class="print-only print-meta">
-  Printed {{ uk_now() }} · Compared with {{ prev_start.strftime("%d %b %Y") }} to {{ prev_end.strftime("%d %b %Y") }}
+  Printed {{ uk_now() }} · {{ course_label or ("All " ~ W.courses) }} · Compared with {{ prev_start.strftime("%d %b %Y") }} to {{ prev_end.strftime("%d %b %Y") }}
 </p>
 
 <section aria-labelledby="headline-title">
@@ -82,9 +83,9 @@
     {{ kpi("Sessions held", k.sessions_held, hint="Cancelled sessions excluded") }}
     {{ kpi("Check-ins", k.check_ins, changes.check_ins, hint="Present plus late") }}
     {{ kpi("Attendance rate", k.attendance_rate, changes.attendance_rate, "%", hint="Of the marks taken") }}
-    {{ kpi("New enrolments" if course else "New learners", k.new_learners, changes.new_learners) }}
+    {{ kpi("New enrolments" if chosen else "New learners", k.new_learners, changes.new_learners) }}
     {{ kpi("Milestones achieved", k.milestones, changes.milestones) }}
-    {{ kpi("Courses completed", k.completed) }}
+    {{ kpi(W.Courses ~ " completed", k.completed, hint=k.certificates ~ (" certificate issued" if k.certificates == 1 else " certificates issued")) }}
     {{ kpi("Returning learners", k.returning_rate, None, "%", hint="Came to 2 or more sessions") }}
   </ul>
 </section>
@@ -112,12 +113,12 @@
 
   <section class="panel chart-panel" aria-labelledby="growth-title">
     <h2 id="growth-title">Growth</h2>
-    <p class="small">{{ "New enrolments" if course else "New learners" }} and milestones achieved each month.</p>
+    <p class="small">{{ "New enrolments" if chosen else "New learners" }} and milestones achieved each month.</p>
     <div class="chart-box"><canvas id="chart-growth" role="img" aria-label="Line chart of new learners and milestones by month. The data table below has the figures."></canvas></div>
     <details class="data-table">
       <summary>Show data</summary>
       <table class="table">
-        <thead><tr><th scope="col">Month</th><th scope="col" class="num">{{ "New enrolments" if course else "New learners" }}</th><th scope="col" class="num">Milestones</th></tr></thead>
+        <thead><tr><th scope="col">Month</th><th scope="col" class="num">{{ "New enrolments" if chosen else "New learners" }}</th><th scope="col" class="num">Milestones</th></tr></thead>
         <tbody>{% for m in data.months %}<tr><th scope="row">{{ m.label }}</th><td class="num">{{ m.new }}</td><td class="num">{{ m.milestones }}</td></tr>{% endfor %}</tbody>
       </table>
     </details>
@@ -125,7 +126,7 @@
 
   <section class="panel chart-panel chart-wide" aria-labelledby="bands-title">
     <h2 id="bands-title">Age bands</h2>
-    <p class="small">Active learners in each band, with their attendance rate and average progress on current courses.</p>
+    <p class="small">Active learners in each band, with their attendance rate and average progress on current {{ W.courses }}.</p>
     <div class="chart-box"><canvas id="chart-bands" role="img" aria-label="Bar chart of active learners, attendance rate and progress by age band. The data table below has the figures."></canvas></div>
     <details class="data-table" open>
       <summary>Show data</summary>
@@ -147,7 +148,7 @@
 
   <section class="panel chart-panel" aria-labelledby="outcomes-title">
     <h2 id="outcomes-title">Enrolment outcomes</h2>
-    <p class="small">Courses completed, transfers and withdrawals in this period.</p>
+    <p class="small">{{ W.Courses }} completed, transfers and withdrawals in this period.</p>
     <div class="chart-box chart-box-small"><canvas id="chart-outcomes" role="img" aria-label="Bar chart of completed, transferred and withdrawn enrolments. The data table below has the figures."></canvas></div>
     <details class="data-table">
       <summary>Show data</summary>
@@ -174,21 +175,41 @@
 </div>
 {% endif %}
 
+{% if data.courses|length > 1 %}
+<section class="panel chart-panel" aria-labelledby="compare-title">
+  <h2 id="compare-title">Compare {{ W.courses }}</h2>
+  <div class="compare-controls no-print">
+    <div class="field">
+      <label for="compare-metric">Measure</label>
+      <select id="compare-metric">
+        {% for key, label in compare_metrics.items() %}<option value="{{ key }}">{{ label }}</option>{% endfor %}
+      </select>
+    </div>
+  </div>
+  <p class="small" id="compare-summary" aria-live="polite"></p>
+  <div class="chart-box" style="height: {{ [data.courses|length * 44 + 60, 200]|max }}px">
+    <canvas id="chart-compare" role="img" aria-label="Bar chart comparing {{ W.courses }}. The table below has every figure."></canvas>
+  </div>
+  <p class="small">Every figure is in the {{ W.courses }} table below.</p>
+</section>
+{% endif %}
+
 <section class="panel" aria-labelledby="courses-title">
-  <h2 id="courses-title">Courses</h2>
+  <h2 id="courses-title">{{ W.Courses }}</h2>
   {% if data.courses %}
   <div class="table-wrap" role="region" aria-labelledby="courses-title" tabindex="0">
     <table class="table register">
       <thead>
         <tr>
           <th scope="col" class="num">No.</th>
-          <th scope="col">Course</th>
+          <th scope="col">{{ W.Course }}</th>
           <th scope="col" class="num">Active learners</th>
           <th scope="col" class="num">Sessions held</th>
           <th scope="col" class="num">Check-ins</th>
           <th scope="col" class="num">Attendance rate</th>
           <th scope="col" class="num">Milestones</th>
           <th scope="col" class="num">Completed</th>
+          <th scope="col" class="num">Certificates</th>
         </tr>
       </thead>
       <tbody>
@@ -202,13 +223,14 @@
           <td class="num">{{ c.attendance_rate ~ "%" if c.attendance_rate is not none else "–" }}</td>
           <td class="num">{{ c.milestones }}</td>
           <td class="num">{{ c.completed }}</td>
+          <td class="num">{{ c.certificates }}</td>
         </tr>
         {% endfor %}
       </tbody>
     </table>
   </div>
   {% else %}
-    <p class="muted">No courses yet.</p>
+    <p class="muted">No {{ W.courses }} yet.</p>
   {% endif %}
 </section>
 
@@ -292,9 +314,47 @@
       options: { indexAxis: "y", plugins: { legend: { display: false } }, scales: { x: intAxis } },
     }));
 
+    // Compare courses: one measure at a time, highest first, with a written summary for screen readers
+    const metricSelect = document.getElementById("compare-metric");
+    if (metricSelect && el("chart-compare")) {
+      const compareChart = new Chart(el("chart-compare"), {
+        type: "bar",
+        data: { labels: [], datasets: [{ label: "", data: [], backgroundColor: JADE, borderRadius: 4 }] },
+        options: { indexAxis: "y", plugins: { legend: { display: false } }, scales: { x: intAxis } },
+      });
+      charts.push(compareChart);
+      const draw = () => {
+        const key = metricSelect.value;
+        const label = metricSelect.options[metricSelect.selectedIndex].text;
+        const isPct = key === "attendance_rate";
+        const rows = d.compare.names.map((name, i) => [name, d.compare.metrics[key][i]])
+          .sort((a, b) => (b[1] ?? -1) - (a[1] ?? -1));
+        compareChart.data.labels = rows.map((r) => r[0]);
+        compareChart.data.datasets[0].data = rows.map((r) => r[1]);
+        compareChart.data.datasets[0].label = label;
+        compareChart.options.scales.x = isPct ? pctAxis : intAxis;
+        compareChart.update();
+        const top = rows.find((r) => r[1] !== null);
+        const unit = isPct ? "%" : "";
+        let text = `${label}: no figures yet in this period.`;
+        if (top) {
+          const tied = rows.filter((r) => r[1] === top[1]);
+          const low = rows.filter((r) => r[1] !== null).at(-1);
+          text = tied.length === rows.length
+            ? `${label}: all ${rows.length} are level at ${top[1]}${unit}.`
+            : tied.length > 1
+              ? `${label}: ${tied.map((r) => r[0]).join(" and ")} share the highest (${top[1]}${unit}); lowest is ${low[0]} (${low[1]}${unit}).`
+              : `${label}: highest is ${top[0]} (${top[1]}${unit}); lowest is ${low[0]} (${low[1]}${unit}).`;
+        }
+        document.getElementById("compare-summary").textContent = text;
+      };
+      metricSelect.addEventListener("change", draw);
+      draw();
+    }
+
     // Redraw at the right size for paper
     window.addEventListener("beforeprint", () => charts.forEach((c) => c.resize()));
     window.addEventListener("afterprint", () => charts.forEach((c) => c.resize()));
   })();
 </script>
-{% endblock %}
+{% endblock %}

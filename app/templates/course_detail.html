@@ -1,10 +1,11 @@
 {% extends "base.html" %}
 {% from "_macros.html" import timeline %}
+{% set W = words(user.organisation) %}
 
 {% block title %}{{ course.name }}{% endblock %}
 
 {% block content %}
-<p class="no-print"><a href="/app/courses">← Back to courses</a></p>
+<p class="no-print"><a href="/app/courses">← Back to {{ W.courses }}</a></p>
 
 <div class="page-head">
   <div>
@@ -12,6 +13,7 @@
       {% if not course.is_active %}<span class="pill pill-archived">Archived</span>{% endif %}
     </h1>
     {% if course.description %}<p class="lead">{{ course.description }}</p>{% endif %}
+    <p class="small">{{ W.Course }} lead: {{ course.lead.full_name if course.lead and course.lead.is_active else "not set" }}</p>
   </div>
   <div class="head-actions no-print">
     <button class="btn btn-ghost" type="button" onclick="window.print()">Print</button>
@@ -22,7 +24,7 @@
 {% if error %}<div class="error-summary no-print" role="alert"><p>{{ error }}</p></div>{% endif %}
 
 {% if user.role == "admin" %}
-<div class="action-bar no-print" role="group" aria-label="Course actions">
+<div class="action-bar no-print" role="group" aria-label="{{ W.Course }} actions">
   <a class="btn btn-ghost btn-small" href="/app/courses/{{ course.id }}/edit">Edit details</a>
   <a class="btn btn-ghost btn-small" href="/app/courses/{{ course.id }}/milestones">Manage milestones</a>
   {% if course.is_active %}
@@ -73,12 +75,12 @@
     </table>
   </div>
   {% else %}
-    <p>This course has no milestones yet.{% if user.role == "admin" %} <a href="/app/courses/{{ course.id }}/milestones">Add milestones</a>{% endif %}</p>
+    <p>This {{ W.course }} has no milestones yet.{% if user.role == "admin" %} <a href="/app/courses/{{ course.id }}/milestones">Add milestones</a>{% endif %}</p>
   {% endif %}
 </section>
 
 <section class="panel" aria-labelledby="learners-title">
-  <h2 id="learners-title">Learners on this course</h2>
+  <h2 id="learners-title">Learners on this {{ W.course }}</h2>
   {% if enrolments %}
   <div class="table-wrap" role="region" aria-labelledby="learners-title" tabindex="0">
     <table class="table register">
@@ -114,9 +116,9 @@
     </table>
   </div>
   {% else %}
-    <p>No learners are enrolled yet. Enrol learners from their profile, or choose courses when you <a href="/app/learners/new">add a learner</a>.</p>
+    <p>No learners are enrolled yet. Enrol learners from their profile, or choose {{ W.courses }} when you <a href="/app/learners/new">add a learner</a>.</p>
   {% endif %}
 </section>
 
 <div class="no-print">{{ timeline(activity, activity_total, "activity-title") }}</div>
-{% endblock %}
+{% endblock %}

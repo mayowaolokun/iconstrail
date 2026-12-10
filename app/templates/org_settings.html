@@ -1,0 +1,174 @@
+{% extends "base.html" %}
+{% from "_macros.html" import field, error_summary %}
+{% set field_errors = dict(errors) %}
+
+{% block title %}Settings{% endblock %}
+
+{% macro select_field(name, label, options, current, hint=None) %}
+{% set error = field_errors.get(name) %}
+<div class="field{% if error %} field-has-error{% endif %}">
+  <label for="{{ name }}">{{ label }}</label>
+  {% if hint %}<p class="hint" id="{{ name }}-hint">{{ hint }}</p>{% endif %}
+  {% if error %}<p class="field-error" id="{{ name }}-error"><span class="visually-hidden">Error: </span>{{ error }}</p>{% endif %}
+  <select id="{{ name }}" name="{{ name }}"
+    {% if hint or error %}aria-describedby="{% if hint %}{{ name }}-hint {% endif %}{% if error %}{{ name }}-error{% endif %}"{% endif %}>
+    {% for value, text in options %}
+    <option value="{{ value }}" {% if value|string == current|string %}selected{% endif %}>{{ text }}</option>
+    {% endfor %}
+  </select>
+</div>
+{% endmacro %}
+
+{% macro toggle(name, label, checked, hint=None) %}
+<label class="check toggle-row">
+  <input type="checkbox" name="{{ name }}" value="1" {% if checked %}checked{% endif %}
+    {% if hint %}aria-describedby="{{ name }}-hint"{% endif %}>
+  <span>
+    <strong>{{ label }}</strong>
+    {% if hint %}<span class="hint" id="{{ name }}-hint">{{ hint }}</span>{% endif %}
+  </span>
+</label>
+{% endmacro %}
+
+{% block content %}
+<p><a href="/app">← Back to home</a></p>
+
+<h1>Settings</h1>
+<p class="lead">How IconsTrail works for {{ user.organisation.name }}. Only admins can change these.</p>
+
+{% if message %}<div class="notice" role="status"><p>{{ message }}</p></div>{% endif %}
+{{ error_summary(errors) }}
+
+<form method="post" action="/app/settings" novalidate class="settings-form">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token(request) }}">
+
+  <section class="panel" aria-labelledby="org-title">
+    <h2 id="org-title">Organisation</h2>
+    {{ field("name", "Organisation name", values, field_errors, autocomplete="organization") }}
+    {{ field("contact_email", "Contact email for families (optional)", values, field_errors, type="email",
+             autocomplete="email", hint="Shown to families in the family area, so they know who to contact.") }}
+  </section>
+
+  <section class="panel" aria-labelledby="wording-title">
+    <h2 id="wording-title">Wording</h2>
+    <div class="field{% if field_errors.get('course_term') %} field-has-error{% endif %}">
+      <label for="course_term">What do you call a course?</label>
+      <p class="hint" id="course_term-hint">Used across IconsTrail and in reports. For example, a youth club might prefer "Club".</p>
+      <select id="course_term" name="course_term" aria-describedby="course_term-hint">
+        {% for key, words in course_terms.items() %}
+        <option value="{{ key }}" {% if key == values.course_term %}selected{% endif %}>{{ words[0] }} ({{ words[1]|lower }})</option>
+        {% endfor %}
+      </select>
+    </div>
+  </section>
+
+  <section class="panel" aria-labelledby="learners-title">
+    <h2 id="learners-title">Learners</h2>
+    <div class="field">
+      <label for="learner_name_default">Name to show when a learner has a full name and a nickname</label>
+      <p class="hint" id="learner_name_default-hint">This is the starting choice on the Add learner form. Each learner can still be set either way.</p>
+      <select id="learner_name_default" name="learner_name_default" aria-describedby="learner_name_default-hint">
+        {% for key, text in name_choices.items() %}
+        <option value="{{ key }}" {% if key == values.learner_name_default %}selected{% endif %}>{{ text }}</option>
+        {% endfor %}
+      </select>
+    </div>
+  </section>
+
+  <section class="panel" aria-labelledby="attendance-title">
+    <h2 id="attendance-title">Attendance</h2>
+    <div class="settings-grid">
+      <div class="field{% if field_errors.get('check_in_minutes') %} field-has-error{% endif %}">
+        <label for="check_in_minutes">QR check-in stays open for</label>
+        <p class="hint" id="check_in_minutes-hint">Staff can still close it early.</p>
+        <select id="check_in_minutes" name="check_in_minutes" aria-describedby="check_in_minutes-hint">
+          {% for m in check_in_choices %}
+          <option value="{{ m }}" {% if m == values.check_in_minutes %}selected{% endif %}>{{ m | duration }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="field{% if field_errors.get('late_after_minutes') %} field-has-error{% endif %}">
+        <label for="late_after_minutes">Self check-in counts as Late after</label>
+        <p class="hint" id="late_after_minutes-hint">Minutes after the session starts (0 to 60).</p>
+        {% if field_errors.get('late_after_minutes') %}<p class="field-error" id="late_after_minutes-error"><span class="visually-hidden">Error: </span>{{ field_errors['late_after_minutes'] }}</p>{% endif %}
+        <div class="input-with-unit">
+          <input id="late_after_minutes" name="late_after_minutes" type="number" min="0" max="60" inputmode="numeric"
+            value="{{ values.late_after_minutes }}" class="input-short"
+            aria-describedby="late_after_minutes-hint{% if field_errors.get('late_after_minutes') %} late_after_minutes-error{% endif %}">
+          <span aria-hidden="true">minutes</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel" aria-labelledby="family-title">
+    <h2 id="family-title">Family access</h2>
+    <p class="hint">Let parents and carers sign in to see their own child's information. Families never see other learners, staff notes or the activity log.</p>
+    {{ toggle("family_access", "Turn on family access", values.family_access,
+              "When off, no family accounts can be created or used.") }}
+    <fieldset class="field family-options" id="family-options">
+      <legend>What families can see</legend>
+      {{ toggle("family_show_attendance", "Attendance", values.family_show_attendance) }}
+      {{ toggle("family_show_progress", "Progress and milestones", values.family_show_progress) }}
+      {{ toggle("family_show_certificates", "Certificates", values.family_show_certificates) }}
+    </fieldset>
+  </section>
+
+  <div class="settings-actions">
+    <button class="btn btn-primary" type="submit">Save settings</button>
+    <a href="/app">Cancel</a>
+  </div>
+</form>
+
+<section class="panel" aria-labelledby="logo-title">
+  <h2 id="logo-title">Logo</h2>
+  <p class="hint">Printed at the top right of your certificates, the same size as the IconsTrail mark on the left.
+    Use a PNG, JPG or WebP up to 2 MB. Any shape is fine: it's fitted into a square automatically and nothing is cut off.
+    A square logo with a transparent background looks best.</p>
+  {% set logo_error = field_errors.get("logo") %}
+  <div class="logo-row">
+    <div class="logo-preview">
+      {% if user.organisation.logo_updated_at %}
+        <img src="/org-logo/{{ user.organisation.id }}.png?v={{ user.organisation.logo_updated_at.timestamp()|int }}"
+             alt="Current logo for {{ user.organisation.name }}">
+      {% else %}
+        <span class="muted small">No logo yet</span>
+      {% endif %}
+    </div>
+    <div class="logo-actions">
+      <form method="post" action="/app/settings/logo" enctype="multipart/form-data" novalidate>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token(request) }}">
+        <div class="field{% if logo_error %} field-has-error{% endif %}">
+          <label for="logo">{{ "Replace logo" if user.organisation.logo_updated_at else "Upload logo" }}</label>
+          {% if logo_error %}<p class="field-error" id="logo-error"><span class="visually-hidden">Error: </span>{{ logo_error }}</p>{% endif %}
+          <input id="logo" name="logo" type="file" accept="image/png,image/jpeg,image/webp"
+            {% if logo_error %}aria-invalid="true" aria-describedby="logo-error"{% endif %}>
+        </div>
+        <button class="btn btn-primary" type="submit">Upload</button>
+      </form>
+      {% if user.organisation.logo_updated_at %}
+      <form method="post" action="/app/settings/logo/remove">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token(request) }}">
+        <button class="link-button danger-link" type="submit">Remove logo</button>
+      </form>
+      {% endif %}
+    </div>
+  </div>
+</section>
+
+<script>
+  // Grey out the family options while family access is off
+  (() => {
+    const master = document.querySelector('input[name="family_access"]');
+    const group = document.getElementById("family-options");
+    const update = () => {
+      group.classList.toggle("is-off", !master.checked);
+      group.querySelectorAll("input").forEach((i) => (i.disabled = !master.checked));
+    };
+    master.addEventListener("change", update);
+    update();
+    // Disabled boxes aren't sent, so re-enable them just before saving to keep their values
+    master.form.addEventListener("submit", () => group.querySelectorAll("input").forEach((i) => (i.disabled = false)));
+  })();
+</script>
+{% endblock %}

@@ -2,8 +2,21 @@
 __pycache__/
 *.pyc
 
+# Virtual environments
+.venv/
+venv/
+env/
+
 # Secrets such as passwords and API keys: never upload
 .env
+.env.*
+!.env.example
 
-# Editor settings that only apply to your laptop
+# Editor and system files that only apply to your computer
 .vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Local test output
+*.log

@@ -1,4 +1,6 @@
 {% extends "base.html" %}
+{% from "_macros.html" import course_picker %}
+{% set W = words(user.organisation) %}
 
 {% block title %}Learners{% endblock %}
 
@@ -31,15 +33,7 @@
     <label for="q">Search by name</label>
     <input id="q" name="q" type="search" value="{{ q }}">
   </div>
-  <div class="field">
-    <label for="track">Course</label>
-    <select id="track" name="track">
-      <option value="">All courses</option>
-      {% for t in tracks %}
-      <option value="{{ t.id }}" {% if t.id == track_id %}selected{% endif %}>{{ t.name }}</option>
-      {% endfor %}
-    </select>
-  </div>
+  {{ course_picker(tracks, chosen, W, id="learner-courses") }}
   <div class="field">
     <label for="sort">Sort by</label>
     <select id="sort" name="sort">
@@ -50,13 +44,13 @@
   </div>
   <div class="filter-actions">
     <button class="btn btn-ghost" type="submit">Apply</button>
-    {% if q or track_id or sort != "name" %}<a href="/app/learners{{ '?show=archived' if show == 'archived' }}">Reset</a>{% endif %}
+    {% if q or chosen or sort != "name" %}<a href="/app/learners{{ '?show=archived' if show == 'archived' }}">Reset</a>{% endif %}
   </div>
 </form>
 
 <p class="print-only print-meta">
   Printed {{ uk_now() }} · {{ learners|length }} {{ "archived " if show == "archived" }}learner{{ "" if learners|length == 1 else "s" }}
-  {% if track_name %} · Course: {{ track_name }}{% endif %}
+  {% if course_label %} · {{ W.Courses if chosen|length > 1 else W.Course }}: {{ course_label }}{% endif %}
   {% if q %} · Search: "{{ q }}"{% endif %}
   · Sorted by {{ sorts[sort]|lower }}
 </p>
@@ -65,7 +59,7 @@
 <div class="table-wrap" role="region" aria-labelledby="register-caption" tabindex="0">
   <table class="table register">
     <caption id="register-caption">
-      {{ learners|length }} {{ show }} learner{{ "" if learners|length == 1 else "s" }}{% if q or track_id %} matching your filters{% endif %}
+      {{ learners|length }} {{ show }} learner{{ "" if learners|length == 1 else "s" }}{% if q or chosen %} matching your filters{% endif %}
     </caption>
     <thead>
       <tr>
@@ -73,7 +67,7 @@
         <th scope="col">Name</th>
         <th scope="col">Also known as</th>
         <th scope="col">Age band</th>
-        <th scope="col">Courses</th>
+        <th scope="col">{{ W.Courses }}</th>
         <th scope="col">Milestones</th>
         <th scope="col">Date added</th>
       </tr>
@@ -105,7 +99,7 @@
 </div>
 {% else %}
 <div class="panel empty">
-  {% if q or track_id %}
+  {% if q or chosen %}
     <p>No learners match your filters. <a href="/app/learners{{ '?show=archived' if show == 'archived' }}">Reset filters</a></p>
   {% elif show == "archived" %}
     <p>No archived learners.</p>
@@ -116,4 +110,4 @@
   {% endif %}
 </div>
 {% endif %}
-{% endblock %}
+{% endblock %}

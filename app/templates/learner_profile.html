@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "_macros.html" import timeline %}
+{% set W = words(user.organisation) %}
 
 {% block title %}{{ learner.display_name }}{% endblock %}
 
@@ -43,8 +44,8 @@
 <p class="print-only print-meta">{{ user.organisation.name }} · Printed {{ uk_now() }}</p>
 
 <ul class="stat-row">
-  <li><span class="stat-value">{{ active_count }}</span><span class="stat-label">Active courses</span></li>
-  <li><span class="stat-value">{{ completed_count }}</span><span class="stat-label">Completed courses</span></li>
+  <li><span class="stat-value">{{ active_count }}</span><span class="stat-label">Active {{ W.courses }}</span></li>
+  <li><span class="stat-value">{{ completed_count }}</span><span class="stat-label">Completed {{ W.courses }}</span></li>
   <li><span class="stat-value">{{ sessions_attended }}</span><span class="stat-label">Sessions attended</span></li>
   <li><span class="stat-value">{{ learner.joined_at | uk_date }}</span><span class="stat-label">Joined</span></li>
 </ul>
@@ -69,21 +70,45 @@
 
   {% if learner.is_active %}
   <section class="panel no-print" aria-labelledby="enrol-title">
-    <h2 id="enrol-title">Enrol on a course</h2>
+    <h2 id="enrol-title">Enrol on a {{ W.course }}</h2>
     {% if available %}
     <form method="post" action="/app/learners/{{ learner.id }}/enrol">
       <input type="hidden" name="csrf_token" value="{{ csrf_token(request) }}">
       <div class="field">
-        <label for="track_id">Course</label>
+        <label for="track_id">{{ W.Course }}</label>
         <select id="track_id" name="track_id" required>
-          <option value="">Choose a course</option>
+          <option value="">Choose a {{ W.course }}</option>
           {% for t in available %}<option value="{{ t.id }}">{{ t.name }}</option>{% endfor %}
         </select>
       </div>
       <button class="btn btn-primary" type="submit">Enrol</button>
     </form>
     {% else %}
-      <p class="muted">{{ learner.display_name }} is on every active course, or there are no other courses yet.</p>
+      <p class="muted">{{ learner.display_name }} is on every active {{ W.course }}, or there are no other {{ W.courses }} yet.</p>
+    {% endif %}
+  </section>
+  {% endif %}
+
+  {% if user.organisation.family_access or family_links %}
+  <section class="panel" aria-labelledby="family-title">
+    <div class="panel-head">
+      <h2 id="family-title">Family</h2>
+      {% if user.role == "admin" %}
+        <a class="no-print" href="/app/learners/{{ learner.id }}/family">Manage family access</a>
+      {% endif %}
+    </div>
+    {% if family_links %}
+    <ul class="family-list">
+      {% for link in family_links %}
+      <li>
+        <strong>{{ link.family_member.full_name }}</strong>
+        <span class="small">{{ relationship_label(link.relationship_type) }} ·
+          <a href="mailto:{{ link.family_member.email }}">{{ link.family_member.email }}</a></span>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+      <p class="muted">No family members connected.{% if user.role != "admin" %} An admin can invite a parent or carer.{% endif %}</p>
     {% endif %}
   </section>
   {% endif %}
@@ -148,7 +173,28 @@
     </details>
     {% endif %}
     {% else %}
-      <p class="muted">This course has no milestones yet.</p>
+      <p class="muted">This {{ W.course }} has no milestones yet.</p>
+    {% endif %}
+
+    {% if e.status == "completed" %}
+    {% set certs = certificates.get(e.id, {"valid": None, "revoked": []}) %}
+    <div class="cert-row">
+      {% if certs.valid %}
+        <p><span class="pill pill-completed">Certificate</span>
+          <code>{{ certs.valid.code }}</code> · signed by {{ certs.valid.signer_name }} on {{ certs.valid.issued_at | uk_date }}</p>
+        <div class="row-actions no-print">
+          <a href="/app/certificates/{{ certs.valid.id }}/pdf" target="_blank" rel="noopener">Download PDF<span class="visually-hidden"> (opens in a new tab)</span></a>
+          {% if user.role == "admin" %}<a class="danger-link" href="/app/certificates/{{ certs.valid.id }}/revoke">Revoke<span class="visually-hidden"> certificate {{ certs.valid.code }}</span></a>{% endif %}
+        </div>
+      {% elif c.course.id in can_issue_ids %}
+        <a class="btn btn-primary btn-small no-print" href="/app/learners/{{ learner.id }}/enrolments/{{ e.id }}/certificate">Issue certificate</a>
+      {% else %}
+        <p class="small">No certificate yet. An admin or the {{ W.course }} lead can issue one.</p>
+      {% endif %}
+      {% if certs.revoked %}
+        <p class="small">Revoked: {% for r in certs.revoked %}<code>{{ r.code }}</code> ({{ r.revoked_at | uk_date }}){{ ", " if not loop.last }}{% endfor %}</p>
+      {% endif %}
+    </div>
     {% endif %}
 
     {% if c.retired_achieved %}
@@ -160,9 +206,9 @@
         {% if c.total and c.done_count == c.total %}
           <a class="btn btn-primary btn-small" href="/app/learners/{{ learner.id }}/enrolments/{{ e.id }}/complete">Mark completed</a>
         {% elif c.total %}
-          <p class="completion-hint">{{ c.done_count }} of {{ c.total }} milestones achieved. Complete all milestones to finish this course.</p>
+          <p class="completion-hint">{{ c.done_count }} of {{ c.total }} milestones achieved. Complete all milestones to finish this {{ W.course }}.</p>
         {% else %}
-          <p class="completion-hint">This course has no milestones yet, so it can't be completed.</p>
+          <p class="completion-hint">This {{ W.course }} has no milestones yet, so it can't be completed.</p>
         {% endif %}
         {% if user.role == "admin" %}
           <a class="btn btn-ghost btn-small" href="/app/learners/{{ learner.id }}/enrolments/{{ e.id }}/transfer">Transfer</a>
@@ -177,9 +223,9 @@
     </div>
   </article>
   {% else %}
-    <p>{{ learner.display_name }} isn't enrolled on any courses yet.{% if learner.is_active %} Use <strong>Enrol on a course</strong> above.{% endif %}</p>
+    <p>{{ learner.display_name }} isn't enrolled on any {{ W.courses }} yet.{% if learner.is_active %} Use <strong>Enrol on a {{ W.course }}</strong> above.{% endif %}</p>
   {% endfor %}
 </section>
 
 {{ timeline(activity, activity_total, "timeline-title", "Timeline") }}
-{% endblock %}
+{% endblock %}
