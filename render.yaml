@@ -34,6 +34,7 @@ databases:
     region: frankfurt
     plan: 0.1c-256mb             # smallest paid database: never expires, has daily backups
     postgresMajorVersion: "17"
+    diskSizeGB: 5
     databaseName: iconstrail
     user: iconstrail
     ipAllowList: []              # only the web service can connect; nothing from the internet
