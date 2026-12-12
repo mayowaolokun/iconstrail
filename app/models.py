@@ -38,6 +38,9 @@ class Organisation(Base):
     )
     # Self check-ins later than this many minutes after the start are marked Late
     late_after_minutes: Mapped[int] = mapped_column(default=10, server_default="10")
+    # Learners are flagged as needing attention below this attendance rate, or after this many absences in a row
+    attention_rate: Mapped[int] = mapped_column(default=75, server_default="75")
+    attention_missed: Mapped[int] = mapped_column(default=3, server_default="3")
     # How long QR check-in stays open once started
     check_in_minutes: Mapped[int] = mapped_column(default=60, server_default="60")
     # Family area (off by default); what families can see when it's on
@@ -45,6 +48,9 @@ class Organisation(Base):
     family_show_attendance: Mapped[bool] = mapped_column(default=True, server_default=true())
     family_show_progress: Mapped[bool] = mapped_column(default=True, server_default=true())
     family_show_certificates: Mapped[bool] = mapped_column(default=True, server_default=true())
+    # When the admin who created the organisation accepted the terms, and which version
+    terms_accepted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    terms_version: Mapped[str | None] = mapped_column(String(20))
     # Organisation logo, cleaned and stored as a PNG in the database (so it survives redeploys)
     logo_png: Mapped[bytes | None] = mapped_column(LargeBinary, deferred=True)
     logo_updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
@@ -211,7 +217,7 @@ class Attendance(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     session_id: Mapped[int] = mapped_column(ForeignKey("sessions.id"), index=True)
     learner_id: Mapped[int] = mapped_column(ForeignKey("learners.id"), index=True)
-    status: Mapped[str] = mapped_column(String(20), default="present")  # present, late or absent
+    status: Mapped[str] = mapped_column(String(20), default="present")  # present, late, authorised or absent
     method: Mapped[str] = mapped_column(String(20), default="qr")       # qr or staff
     checked_in_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()

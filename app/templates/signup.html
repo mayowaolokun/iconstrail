@@ -13,11 +13,22 @@
 
   <form method="post" action="/signup" novalidate>
     <input type="hidden" name="csrf_token" value="{{ csrf_token(request) }}">
-    {{ field("organisation_name", "Organisation name", values, field_errors, autocomplete="organization", hint="For example, Goldthorpe Code Club") }}
+    {{ field("organisation_name", "Organisation name", values, field_errors, autocomplete="organization", hint="For example, Goldthorpe Code Club, Apex Academy or Year 10 Computing class") }}
     {{ field("full_name", "Your full name", values, field_errors, autocomplete="name") }}
     {{ field("email", "Email address", values, field_errors, type="email", autocomplete="email") }}
     {{ field("password", "Create a password", values, field_errors, type="password", autocomplete="new-password", hint="Use at least 8 characters") }}
     {{ field("confirm_password", "Confirm password", values, field_errors, type="password", autocomplete="new-password") }}
+    {% set terms_error = field_errors.get("accept_terms") %}
+    <div class="field{% if terms_error %} field-has-error{% endif %}">
+      {% if terms_error %}<p class="field-error" id="accept_terms-error"><span class="visually-hidden">Error: </span>{{ terms_error }}</p>{% endif %}
+      <label class="check">
+        <input id="accept_terms" type="checkbox" name="accept_terms" value="1" {% if values.get("accept_terms") %}checked{% endif %}
+          {% if terms_error %}aria-invalid="true" aria-describedby="accept_terms-error"{% endif %}>
+        <span>I agree to the <a href="/terms" target="_blank" rel="noopener">terms of use<span class="visually-hidden"> (opens in a new tab)</span></a>,
+          including the data processing terms, and I've read the <a href="/privacy" target="_blank" rel="noopener">privacy notice<span class="visually-hidden"> (opens in a new tab)</span></a>.
+          I'm allowed to agree on behalf of my organisation.</span>
+      </label>
+    </div>
     <button class="btn btn-primary btn-block" type="submit">Create organisation</button>
   </form>
 

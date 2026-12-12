@@ -7,6 +7,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.activity import log_activity
+from app.attendance import ATTENDED, BUTTON_LABELS, STATUSES
 from app.config import settings
 from app.csrf import check_csrf
 from app.database import get_db
@@ -24,7 +25,7 @@ router = APIRouter(prefix="/app/sessions", include_in_schema=False)
 MAX_REPEAT = 20
 MAX_NOTE = 500
 SHARED_DEVICE_LIMIT = 3  # one phone checking in this many learners gets flagged for staff
-MARKS = {"present": "Present", "late": "Late", "absent": "Absent"}
+MARKS = BUTTON_LABELS  # present, late, authorised, absent (full names in app/attendance.py)
 METHOD_LABELS = {"qr": "Self check-in", "staff": "Marked by staff", "facilitator": "Marked by staff"}
 STATE_LABELS = {
     "cancelled": "Cancelled",
@@ -130,7 +131,7 @@ def register_rows(db: Session, s: LearningSession) -> list[dict]:
 
 
 def count_marks(rows: list[dict]) -> dict:
-    counts = {"present": 0, "late": 0, "absent": 0, "unmarked": 0}
+    counts = {"present": 0, "late": 0, "authorised": 0, "absent": 0, "unmarked": 0}
     for row in rows:
         counts[row["mark"].status if row["mark"] else "unmarked"] += 1
     counts["attended"] = counts["present"] + counts["late"]
@@ -246,7 +247,7 @@ def session_list(
     if ids:
         attended = dict(db.execute(
             select(Attendance.session_id, func.count(Attendance.id))
-            .where(Attendance.session_id.in_(ids), Attendance.status.in_(["present", "late"]))
+            .where(Attendance.session_id.in_(ids), Attendance.status.in_(ATTENDED))
             .group_by(Attendance.session_id)
         ).all())
 
@@ -367,6 +368,25 @@ def session_detail(request: Request, session_id: int,
     })
 
 
+@router.get("/{session_id}/sign-in-sheet.pdf")
+def session_sign_in_sheet(session_id: int, request: Request,
+                          user: User | None = Depends(get_optional_user), db: Session = Depends(get_db)):
+    """A printable sheet with every expected learner's name, for offline registers and fire safety."""
+    from fastapi.responses import Response
+    from app.attendance_pdf import build_signin_pdf
+    from app.routers.learner_pages import AGE_BANDS
+    if user is None:
+        return redirect("/login")
+    s = get_session(db, session_id, user.organisation_id)
+    if s is None:
+        return not_found(request, user)
+    pdf = build_signin_pdf(org=user.organisation, session=s, learners=expected_learners(db, s),
+                           course_name=s.track.name if s.track else None, age_labels=AGE_BANDS)
+    day = s.starts_at.astimezone(UK).date().isoformat()
+    return Response(content=pdf, media_type="application/pdf",
+                    headers={"Content-Disposition": f'attachment; filename="sign-in-sheet-{day}-{s.id}.pdf"'})
+
+
 @router.post("/{session_id}/mark")
 def session_mark(
     request: Request,
@@ -394,7 +414,7 @@ def session_mark(
     if s.is_cancelled:
         return fail("This session is cancelled. Restore it to take the register.")
     if mark not in MARKS and mark != "clear":
-        return fail("Choose Present, Late or Absent.")
+        return fail("Choose Present, Late, Authorised absence or Absent.")
 
     row = next((r for r in register_rows(db, s) if r["learner"].id == learner_id), None)
     if row is None:
@@ -410,13 +430,13 @@ def session_mark(
         db.add(Attendance(session_id=s.id, learner_id=learner.id, status=mark,
                           method="staff", marked_by_id=user.id))
         log_activity(db, user, "attendance.marked",
-                     f"Marked {MARKS[mark].lower()} for {session_label(s)}", learner=learner, track=s.track)
+                     f"Marked {STATUSES[mark].lower()} for {session_label(s)}", learner=learner, track=s.track)
     elif existing.status != mark or existing.method != "staff":
-        old = MARKS.get(existing.status, existing.status).lower()
+        old = STATUSES.get(existing.status, existing.status).lower()
         existing.status, existing.method = mark, "staff"
         existing.marked_by_id, existing.updated_at = user.id, utc_now()
         log_activity(db, user, "attendance.changed",
-                     f"Changed attendance from {old} to {MARKS[mark].lower()} for {session_label(s)}",
+                     f"Changed attendance from {old} to {STATUSES[mark].lower()} for {session_label(s)}",
                      learner=learner, track=s.track)
     db.commit()
 
@@ -430,7 +450,7 @@ def session_mark(
         "status": new_mark.status if new_mark else "",
         "meta": mark_meta(new_mark),
         "counts": count_marks(rows),
-        "message": f"{learner.display_name}: {MARKS.get(mark, 'not marked')}",
+        "message": f"{learner.display_name}: {STATUSES.get(mark, 'not marked')}",
     })
 
 

@@ -1,0 +1,473 @@
+{% extends "base.html" %}
+{% from "_macros.html" import course_picker, tick_picker %}
+
+{% block title %}Attendance{% endblock %}
+{% block head %}<style>@media print { @page { size: A4 landscape; margin: 10mm; } }</style>{% endblock %}
+
+{% block content %}
+{% set s = data.summary %}
+{% set t = data.totals %}
+<p class="no-print"><a href="/app">← Back to home</a></p>
+
+<div class="page-head">
+  <div>
+    <h1>Attendance</h1>
+    <p class="lead">
+      {{ user.organisation.name }} · {{ start.strftime("%d %b %Y") }} to {{ end.strftime("%d %b %Y") }}
+      · {{ scope | join(" · ") }}
+    </p>
+  </div>
+  <div class="head-actions no-print" role="group" aria-label="Print and download">
+    <button class="btn btn-ghost" type="button" onclick="window.print()">Print this view</button>
+    <a class="btn btn-ghost" href="/app/attendance/attendance.csv?{{ filters_qs }}">Download CSV</a>
+    <a class="btn btn-primary" href="/app/attendance/attendance.pdf?{{ filters_qs }}">Download PDF register</a>
+  </div>
+</div>
+
+<form class="filters att-filters no-print" method="get" action="/app/attendance" aria-label="Attendance filters">
+  <input type="hidden" name="view" value="{{ view }}">
+  <div class="field">
+    <label for="preset">Period</label>
+    <select id="preset" name="preset">
+      {% for key, label in presets.items() %}
+      <option value="{{ key }}" {% if key == preset %}selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="field custom-dates">
+    <label for="start">From</label>
+    <input id="start" name="start" type="date" value="{{ start.isoformat() }}">
+  </div>
+  <div class="field custom-dates">
+    <label for="end">To</label>
+    <input id="end" name="end" type="date" value="{{ end.isoformat() }}">
+  </div>
+  {{ course_picker(tracks, chosen, W, id="att-courses") }}
+  {{ tick_picker("age", "Age band", age_choices, ages, "All ages", "att-ages") }}
+  <div class="field">
+    <label for="q">Learner name</label>
+    <input id="q" name="q" type="search" value="{{ q }}" autocomplete="off">
+  </div>
+  <div class="field">
+    <label for="below">Attendance rate</label>
+    <select id="below" name="below">
+      {% for key, label in rate_filters.items() %}
+      <option value="{{ key }}" {% if key == below %}selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="field">
+    <label for="sort">Sort learners by</label>
+    <select id="sort" name="sort">
+      {% for key, label in sorts.items() %}
+      <option value="{{ key }}" {% if key == sort %}selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="filter-actions">
+    <button class="btn btn-primary" type="submit">Update</button>
+    {% if filtered %}<a href="/app/attendance?view={{ view }}">Reset</a>{% endif %}
+  </div>
+</form>
+
+{% if range_error %}<div class="error-summary no-print" role="alert"><p>{{ range_error }} Showing the last 3 months instead.</p></div>{% endif %}
+
+<p class="print-only print-meta">Printed {{ uk_now() }}</p>
+
+{# ---------- Summary: read left to right, from sessions held to registers still to finish ---------- #}
+<section aria-labelledby="att-summary-title">
+  <h2 id="att-summary-title" class="visually-hidden">Summary</h2>
+  <ol class="flow-cards">
+    <li class="flow-card">
+      <span class="flow-step" aria-hidden="true">1</span>
+      <span class="kpi-label">Sessions held</span>
+      <span class="kpi-value">{{ s.sessions }}</span>
+      <span class="kpi-hint">Cancelled sessions excluded</span>
+    </li>
+    <li class="flow-card">
+      <span class="flow-step" aria-hidden="true">2</span>
+      <span class="kpi-label">Learners</span>
+      <span class="kpi-value">{{ s.learners }}</span>
+      <span class="kpi-hint">Expected or marked at least once</span>
+    </li>
+    <li class="flow-card">
+      <span class="flow-step" aria-hidden="true">3</span>
+      <span class="kpi-label">Attended</span>
+      <span class="kpi-value">{{ t.attended }}</span>
+      <span class="kpi-hint">{% if s.average is not none %}About {{ s.average }} per session{% else %}Present plus late{% endif %}</span>
+    </li>
+    <li class="flow-card flow-card-key">
+      <span class="flow-step" aria-hidden="true">4</span>
+      <span class="kpi-label">Attendance rate</span>
+      <span class="kpi-value">{{ s.rate if s.rate is not none else "–" }}{% if s.rate is not none %}%{% endif %}</span>
+      <span class="kpi-hint">Authorised absences not counted</span>
+    </li>
+    <li class="flow-card{% if s.unmarked %} flow-card-warn{% endif %}">
+      <span class="flow-step" aria-hidden="true">5</span>
+      <span class="kpi-label">Not marked</span>
+      <span class="kpi-value">{{ s.unmarked }}</span>
+      <span class="kpi-hint">{% if s.incomplete_sessions %}{{ s.incomplete_sessions }} register{{ "" if s.incomplete_sessions == 1 else "s" }} to finish{% else %}Every register is complete{% endif %}</span>
+    </li>
+  </ol>
+
+  <ul class="count-chips" aria-label="All marks in this period">
+    <li class="chip-present"><strong>{{ t.present }}</strong> present</li>
+    <li class="chip-late"><strong>{{ t.late }}</strong> late</li>
+    <li class="chip-absent"><strong>{{ t.absent }}</strong> absent</li>
+    <li class="chip-authorised"><strong>{{ t.authorised }}</strong> authorised absence</li>
+  </ul>
+  <p class="small no-print">Figures cover the period, {{ W.courses }} and ages chosen. The name and rate filters only narrow the learner list.</p>
+</section>
+
+{# ---------- Who may need a call ---------- #}
+<section class="panel attention-panel{% if attention %} has-items{% endif %}" aria-labelledby="attention-title">
+  <div class="panel-head">
+    <h2 id="attention-title">Needs attention <span class="count-badge">{{ attention|length }}</span></h2>
+    <p class="small">Below {{ attention_rate }}%, or absent {{ attention_missed }} sessions in a row{% if user.role == "admin" %} · <a href="/app/settings#attention_rate">Change these rules</a>{% endif %}</p>
+  </div>
+  {% if attention %}
+  <div class="scroll-panel" role="region" aria-labelledby="attention-title" tabindex="0">
+    <ul class="attention-list">
+      {% for f in attention %}
+      {% set l = f.row.learner %}
+      <li>
+        <div class="attention-who">
+          <a href="/app/learners/{{ l.id }}">{{ l.display_name }}</a>
+          <span class="small">{% if l.age_band %}{{ age_band_label(l.age_band) }} · {% endif %}{% if f.last_seen %}Last attended {{ f.last_seen.starts_at | uk_date }}{% if show_course and f.last_seen.track_id in course_names %} ({{ course_names[f.last_seen.track_id] }}){% endif %}{% else %}Not attended in this period{% endif %}</span>
+        </div>
+        <ul class="attention-reasons">
+          {% for reason in f.reasons %}<li>{{ reason }}</li>{% endfor %}
+        </ul>
+      </li>
+      {% endfor %}
+    </ul>
+  </div>
+  {% else %}
+    <p class="muted">Nobody matches these rules for the period and filters chosen.</p>
+  {% endif %}
+</section>
+
+{# ---------- Three views of the same figures ---------- #}
+<nav class="view-switch no-print" aria-label="Attendance view">
+  {% for key, label in views.items() %}
+  <a href="/app/attendance?{{ base_qs }}&view={{ key }}" {% if key == view %}aria-current="page"{% endif %}>{{ label }}</a>
+  {% endfor %}
+</nav>
+
+{% macro rate_list(items, title_id, empty) %}
+  {% if items %}
+  <ol class="rank-list rank-static" aria-labelledby="{{ title_id }}">
+    {% for g in items %}
+    <li class="rank-row{% if g.rate is not none and g.rate < attention_rate %} is-low{% endif %}">
+      <span class="rank-num" aria-hidden="true">{{ loop.index }}</span>
+      <span class="rank-name">{{ g.label }} <span class="rank-sub">{{ g.learners }} learner{{ "" if g.learners == 1 else "s" }} · {{ g.counted }} marks</span></span>
+      <span class="rank-bar" aria-hidden="true"><span style="width: {{ g.rate or 0 }}%"></span></span>
+      <span class="rank-value">{{ g.rate ~ "%" if g.rate is not none else "–" }}{% if g.rate is not none and g.rate < attention_rate %}<span class="visually-hidden">, below {{ attention_rate }}%</span>{% endif %}</span>
+    </li>
+    {% endfor %}
+  </ol>
+  {% else %}<p class="muted">{{ empty }}</p>{% endif %}
+{% endmacro %}
+
+{% if view == "trends" %}
+<section class="panel chart-panel" aria-labelledby="weekly-title">
+  <h2 id="weekly-title">Week by week</h2>
+  <p class="small">Learners attending each week (bars) and the attendance rate (line). Weeks start on Monday.</p>
+  {% if weeks %}
+  <div class="chart-box"><canvas id="chart-weekly" role="img" aria-label="Chart of attendance each week. The table below has every figure."></canvas></div>
+  <details class="data-table">
+    <summary>Show data</summary>
+    <div class="table-wrap att-wrap" role="region" aria-label="Week by week figures" tabindex="0">
+      <table class="table">
+        <thead><tr><th scope="col">Week of</th><th scope="col" class="num">Sessions</th><th scope="col" class="num">Attended</th><th scope="col" class="num">Not marked</th><th scope="col" class="num">Rate</th></tr></thead>
+        <tbody>
+          {% for w in weeks|reverse %}
+          <tr><th scope="row">{{ w.week.strftime("%d %b %Y") }}</th><td class="num">{{ w.sessions }}</td><td class="num">{{ w.attended }}</td><td class="num">{{ w.unmarked }}</td><td class="num">{{ w.rate ~ "%" if w.rate is not none else "–" }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </details>
+  <script type="application/json" id="weekly-data">{{ {"labels": weeks|map(attribute="label")|list, "attended": weeks|map(attribute="attended")|list, "rate": weeks|map(attribute="rate")|list} | tojson }}</script>
+  {% else %}<p class="muted">No sessions held in this period.</p>{% endif %}
+</section>
+
+<div class="chart-grid">
+  <section class="panel chart-panel" aria-labelledby="by-class-title">
+    <h2 id="by-class-title">By {{ W.course }}</h2>
+    <p class="small">Attendance rate for each {{ W.course }}, in the order listed.</p>
+    {{ rate_list(by_class, "by-class-title", "No marks in this period.") }}
+  </section>
+  <section class="panel chart-panel" aria-labelledby="by-age-title">
+    <h2 id="by-age-title">By age band</h2>
+    <p class="small">Attendance rate for each age band, youngest first.</p>
+    {{ rate_list(by_age, "by-age-title", "No marks in this period.") }}
+  </section>
+</div>
+
+{% elif view == "sessions" %}
+<section class="panel att-panel" aria-labelledby="sessions-title">
+  <div class="panel-head">
+    <h2 id="sessions-title">Session by session</h2>
+    <p class="small">{{ data.sessions|length }} session{{ "" if data.sessions|length == 1 else "s" }}, latest first</p>
+  </div>
+  {% if not data.sessions %}
+    <div class="empty"><h3>No sessions held in this period</h3><p>Choose a longer period, or <a href="/app/sessions">take a register</a> first.</p></div>
+  {% else %}
+  <div class="table-wrap att-wrap att-sessions-wrap" role="region" aria-labelledby="sessions-title" tabindex="0">
+    <table class="att-grid att-sessions">
+      <caption class="visually-hidden">Attendance at each session held in the period, latest first</caption>
+      <thead>
+        <tr>
+          <th scope="col" class="att-name">Session</th>
+          <th scope="col" class="att-num">Expected</th>
+          <th scope="col" class="att-num">Present</th>
+          <th scope="col" class="att-num">Late</th>
+          <th scope="col" class="att-num">Absent</th>
+          <th scope="col" class="att-num"><abbr title="Authorised absence">AA</abbr></th>
+          <th scope="col" class="att-num">Not marked</th>
+          <th scope="col" class="att-num att-first">Rate</th>
+          <th scope="col" class="att-bar-col">Attended</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for sess in data.sessions|reverse %}
+        {% set p = data.per_session[sess.id] %}
+        <tr>
+          <th scope="row" class="att-name">
+            <a href="/app/sessions/{{ sess.id }}#register">{{ sess.title }}</a>
+            <span class="att-age">{{ sess.starts_at | uk_day }}, {{ sess.starts_at | uk_time }}{% if show_course %} · {{ course_names.get(sess.track_id, "All learners") }}{% endif %}</span>
+          </th>
+          <td class="att-num">{{ p.expected }}</td>
+          <td class="att-num">{{ p.present }}</td>
+          <td class="att-num">{{ p.late }}</td>
+          <td class="att-num">{{ p.absent }}</td>
+          <td class="att-num">{{ p.authorised }}</td>
+          <td class="att-num">{% if p.unmarked %}<a href="/app/sessions/{{ sess.id }}#register" class="att-todo">{{ p.unmarked }}<span class="visually-hidden"> not marked, finish this register</span></a>{% else %}0{% endif %}</td>
+          <td class="att-num att-first att-rate{% if p.rate is not none and p.rate < attention_rate %} is-low{% endif %}">{{ p.rate ~ "%" if p.rate is not none else "–" }}</td>
+          <td class="att-bar-col" aria-hidden="true">
+            <span class="att-bar"><span style="width: {{ ((p.attended / p.expected * 100) if p.expected else 0)|round|int }}%"></span></span>
+            <span class="att-bar-text">{{ p.attended }} of {{ p.expected }}</span>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+</section>
+
+{% else %}
+<section class="panel att-panel" aria-labelledby="grid-title">
+  <div class="panel-head">
+    <h2 id="grid-title">Learner by session</h2>
+    <p class="small">{{ grid_rows|length }} learner{{ "" if grid_rows|length == 1 else "s" }}</p>
+  </div>
+
+  {% if grid_classes|length > 1 %}
+  <nav class="class-tabs no-print" aria-label="{{ W.Course }} shown in the grid">
+    {% for key, name in grid_classes %}
+    <a href="/app/attendance?{{ class_qs }}&gc={{ key }}" {% if gc_value == key %}aria-current="page"{% endif %}>{{ name }}</a>
+    {% endfor %}
+    <a href="/app/attendance?{{ class_qs }}&gc=all" {% if gc_value == "all" %}aria-current="page"{% endif %}>All {{ W.courses }} together</a>
+  </nav>
+  <p class="print-only print-meta">Showing: {{ (grid_classes | selectattr(0, "equalto", gc_value) | map(attribute=1) | first) or ("All " ~ W.courses ~ " together") }}</p>
+  {% endif %}
+
+  {% if grid_sessions %}
+  <div class="att-toolbar no-print">
+    <nav class="pager" aria-label="Sessions shown">
+      {% if current > 1 %}
+        <a class="btn btn-ghost btn-small" href="/app/attendance?{{ base_qs }}&page=1">« First</a>
+        <a class="btn btn-ghost btn-small" href="/app/attendance?{{ base_qs }}&page={{ current - 1 }}">‹ Earlier</a>
+      {% endif %}
+      <p class="pager-status" aria-live="polite">
+        <strong>Sessions {{ first_index }} to {{ last_index }}</strong> of {{ grid_sessions|length }}
+        {% if columns %}<span class="small"> · {{ columns[0].starts_at | uk_date }} to {{ columns[-1].starts_at | uk_date }}</span>{% endif %}
+      </p>
+      {% if current < pages %}
+        <a class="btn btn-ghost btn-small" href="/app/attendance?{{ base_qs }}&page={{ current + 1 }}">Later ›</a>
+        <a class="btn btn-ghost btn-small" href="/app/attendance?{{ base_qs }}">Latest »</a>
+      {% endif %}
+    </nav>
+    <form class="per-page" method="get" action="/app/attendance">
+      {% for name, value in filter_pairs %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
+      {% if gc_value %}<input type="hidden" name="gc" value="{{ gc_value }}">{% endif %}
+      <label for="per">Sessions per page</label>
+      <select id="per" name="per" data-autosubmit>
+        {% for key in page_sizes %}<option value="{{ key }}" {% if key|int == size %}selected{% endif %}>{{ key }}</option>{% endfor %}
+      </select>
+      <button class="btn btn-ghost btn-small" type="submit" data-autosubmit-button>Show</button>
+    </form>
+    <button class="btn btn-ghost btn-small" type="button" data-expand aria-pressed="false">Use full width</button>
+  </div>
+  {% endif %}
+
+  <ul class="att-key" aria-label="Key">
+    {% for key, label in statuses.items() %}
+    <li><span class="cell-code cell-{{ key }}" aria-hidden="true">{{ codes[key] }}</span> {{ label }}</li>
+    {% endfor %}
+    <li><span class="cell-code cell-unmarked" aria-hidden="true">?</span> Not marked</li>
+    <li><span class="cell-code cell-none" aria-hidden="true"></span> Not expected</li>
+  </ul>
+
+  {% if not data.sessions %}
+    <div class="empty">
+      <h3>No sessions held in this period</h3>
+      <p>Choose a longer period, or <a href="/app/sessions">take a register</a> first.</p>
+    </div>
+  {% elif not grid_rows %}
+    <div class="empty">
+      <h3>No learners match these filters</h3>
+      <p><a href="/app/attendance">Reset the filters</a> to see everyone.</p>
+    </div>
+  {% else %}
+  <div class="table-wrap att-wrap" role="region" aria-labelledby="grid-title" tabindex="0">
+    <table class="att-grid">
+      <caption class="visually-hidden">Attendance for each learner at sessions {{ first_index }} to {{ last_index }} of {{ grid_sessions|length }}. Totals in the last columns cover the whole period.</caption>
+      <thead>
+        <tr>
+          <th scope="col" class="att-name">Learner</th>
+          {% for col in columns %}
+          <th scope="col" class="att-session">
+            <a href="/app/sessions/{{ col.id }}#register">
+              {% set label = col.starts_at | uk_short %}
+              <span class="att-dow">{{ label[:3] }}</span>
+              <span class="att-day">{{ label[4:].split(" ")[0] }}</span>
+              <span class="att-mon">{{ label[4:].split(" ")[1] }}</span>
+              {% if grid_show_course %}<span class="att-course" title="{{ course_names.get(col.track_id, 'All learners') }}">{{ course_names.get(col.track_id, "All") }}</span>{% endif %}
+              <span class="visually-hidden">, open the register</span>
+            </a>
+          </th>
+          {% endfor %}
+          <th scope="col" class="att-num att-first">Rate</th>
+          <th scope="col" class="att-num"><abbr title="Present">P</abbr></th>
+          <th scope="col" class="att-num"><abbr title="Late">L</abbr></th>
+          <th scope="col" class="att-num"><abbr title="Absent">A</abbr></th>
+          <th scope="col" class="att-num"><abbr title="Authorised absence">AA</abbr></th>
+          <th scope="col" class="att-num"><abbr title="Not marked">?</abbr></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in grid_rows %}
+        {% set c = row.counts %}
+        <tr>
+          <th scope="row" class="att-name">
+            <a href="/app/learners/{{ row.learner.id }}">{{ row.learner.display_name }}</a>
+            {% if row.learner.age_band %}<span class="att-age">{{ age_band_label(row.learner.age_band) }}</span>{% endif %}
+          </th>
+          {% for col in columns %}
+          {% set status = row.cells.get(col.id) %}
+          {% if status == "unmarked" %}
+            <td class="cell"><span class="cell-code cell-unmarked" aria-hidden="true">?</span><span class="visually-hidden">Not marked</span></td>
+          {% elif status %}
+            <td class="cell"><span class="cell-code cell-{{ status }}" aria-hidden="true">{{ codes[status] }}</span><span class="visually-hidden">{{ statuses[status] }}</span></td>
+          {% else %}
+            <td class="cell cell-off"><span class="visually-hidden">Not expected</span></td>
+          {% endif %}
+          {% endfor %}
+          <td class="att-num att-first att-rate{% if c.rate is not none and c.rate < attention_rate %} is-low{% endif %}">
+            {% if c.rate is none %}–{% else %}{{ c.rate }}%{% if c.rate < attention_rate %}<span class="visually-hidden">, below {{ attention_rate }}%</span><span class="low-flag" aria-hidden="true">Low</span>{% endif %}{% endif %}
+          </td>
+          <td class="att-num">{{ c.present }}</td>
+          <td class="att-num">{{ c.late }}</td>
+          <td class="att-num">{{ c.absent }}</td>
+          <td class="att-num">{{ c.authorised }}</td>
+          <td class="att-num">{{ row.unmarked }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+      <tfoot>
+        <tr>
+          <th scope="row" class="att-name">Everyone <span class="att-age">Attended at each session</span></th>
+          {% for col in columns %}
+          <td class="cell att-total">{{ data.per_session[col.id].attended }}</td>
+          {% endfor %}
+          {% set gt = grid_totals %}
+          <td class="att-num att-first">{{ gt.rate ~ "%" if gt.rate is not none else "–" }}</td>
+          <td class="att-num">{{ gt.present }}</td>
+          <td class="att-num">{{ gt.late }}</td>
+          <td class="att-num">{{ gt.absent }}</td>
+          <td class="att-num">{{ gt.authorised }}</td>
+          <td class="att-num">{{ grid_unmarked }}</td>
+        </tr>
+      </tfoot>
+    </table>
+  </div>
+  <p class="small">Totals on the right cover all {{ grid_sessions|length }} sessions in this grid for the period. The PDF register includes every session, with one grid per {{ W.course }}.</p>
+  {% if data.truncated_learners %}<p class="small">Only the first 1,000 learners are shown. Choose fewer {{ W.courses }} or ages to see others.</p>{% endif %}
+  {% endif %}
+</section>
+{% endif %}
+
+{% if view == "trends" and weeks %}
+<script src="{{ asset('vendor/chart-4.4.1.umd.min.js') }}"></script>
+<script>
+  (() => {
+    if (!window.Chart) return;  // the data table still shows every figure
+    const d = JSON.parse(document.getElementById("weekly-data").textContent);
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    Chart.defaults.font.family = getComputedStyle(document.body).fontFamily;
+    Chart.defaults.color = "#3B4A55";
+    const chart = new Chart(document.getElementById("chart-weekly"), {
+      data: {
+        labels: d.labels,
+        datasets: [
+          { type: "bar", label: "Attended", data: d.attended, backgroundColor: "#12854F", borderRadius: 4, yAxisID: "y", order: 2 },
+          { type: "line", label: "Attendance rate %", data: d.rate, borderColor: "#1F6FC5", backgroundColor: "#1F6FC5",
+            pointRadius: 3, pointStyle: "rectRot", tension: 0.3, spanGaps: true, yAxisID: "pct", order: 1 },
+        ],
+      },
+      options: {
+        maintainAspectRatio: false, animation: reduce ? false : { duration: 500 },
+        plugins: { legend: { position: "bottom" } },
+        scales: {
+          y: { beginAtZero: true, ticks: { precision: 0 }, title: { display: true, text: "Attended" } },
+          pct: { beginAtZero: true, max: 100, position: "right", grid: { drawOnChartArea: false },
+                 ticks: { callback: (v) => v + "%" }, title: { display: true, text: "Rate" } },
+        },
+      },
+    });
+    window.addEventListener("beforeprint", () => chart.resize());
+    window.addEventListener("afterprint", () => chart.resize());
+  })();
+</script>
+{% endif %}
+<script>
+  (() => {
+    // Dates only for a custom range
+    const preset = document.getElementById("preset");
+    const showDates = () => document.querySelectorAll(".custom-dates").forEach((el) => (el.hidden = preset.value !== "custom"));
+    preset.addEventListener("change", showDates);
+    showDates();
+
+    // Changing "sessions per page" applies straight away; the Show button stays for keyboard and no-JS use
+    document.querySelectorAll("[data-autosubmit]").forEach((sel) => {
+      sel.addEventListener("change", () => sel.form.submit());
+      const btn = sel.form.querySelector("[data-autosubmit-button]");
+      if (btn) btn.classList.add("visually-hidden");
+    });
+
+    // Open the grid at the latest sessions in this page; earlier ones are a scroll to the left
+    const wrap = document.querySelector(".att-wrap:not(.att-sessions-wrap)");
+    if (wrap) wrap.scrollLeft = wrap.scrollWidth;
+
+    // Let the grid use the whole screen width, remembered for next time
+    const expand = document.querySelector("[data-expand]");
+    if (expand) {
+      const apply = (on) => {
+        document.body.classList.toggle("att-wide", on);
+        expand.setAttribute("aria-pressed", on ? "true" : "false");
+        expand.textContent = on ? "Normal width" : "Use full width";
+      };
+      let on = false;
+      try { on = localStorage.getItem("it-att-wide") === "1"; } catch (e) {}
+      apply(on);
+      expand.addEventListener("click", () => {
+        on = !on; apply(on);
+        try { localStorage.setItem("it-att-wide", on ? "1" : "0"); } catch (e) {}
+      });
+    }
+  })();
+</script>
+{% endblock %}

@@ -28,13 +28,15 @@ services:
         sync: false
       - key: MAIL_FROM           # for example: Goldthorpe Code Club <you@yourdomain.co.uk>
         sync: false
+      - key: CONTACT_EMAIL       # public contact address for privacy and support questions
+        sync: false
 
 databases:
   - name: iconstrail-db
     region: frankfurt
     plan: 0.1c-256mb             # smallest paid database: never expires, has daily backups
     postgresMajorVersion: "17"
-    diskSizeGB: 5
+    diskSizeGB: 5                # plenty for the pilot; can grow later, never shrink
     databaseName: iconstrail
     user: iconstrail
     ipAllowList: []              # only the web service can connect; nothing from the internet

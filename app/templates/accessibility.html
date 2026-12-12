@@ -1,0 +1,56 @@
+{% extends "family_base.html" if family else "base.html" %}
+{% from "_legal.html" import operator, contact, setup_warning %}
+
+{% block title %}Accessibility statement{% endblock %}
+
+{% block content %}
+<article class="legal" aria-labelledby="a11y-title">
+  <h1 id="a11y-title">Accessibility statement</h1>
+  <p class="lead">IconsTrail is built so that staff, volunteers, parents, carers and learners can all use it, whatever their abilities or devices.</p>
+  <p class="small">Version {{ version }} · Last updated 11 December 2026</p>
+  {{ setup_warning() }}
+
+  <section aria-labelledby="aim-h">
+    <h2 id="aim-h">Our aim</h2>
+    <p>We aim to meet the <strong>Web Content Accessibility Guidelines (WCAG) 2.2 at level AA</strong>, the standard used by UK public bodies.</p>
+  </section>
+
+  <section aria-labelledby="can-h">
+    <h2 id="can-h">What you should be able to do</h2>
+    <ul>
+      <li>use every page with a keyboard alone, with a clearly visible focus outline;</li>
+      <li>use a screen reader: forms explain errors in words, and charts come with written summaries and data tables;</li>
+      <li>zoom to 400% and use phones, tablets and computers without losing content;</li>
+      <li>read text with strong colour contrast, where colour is never the only way information is shown;</li>
+      <li>avoid motion: animations stop if your device is set to reduce motion;</li>
+      <li>print registers, dashboards and reports in a clear, plain layout;</li>
+      <li>tap buttons and links easily: they're large enough for touch screens.</li>
+    </ul>
+  </section>
+
+  <section aria-labelledby="known-h">
+    <h2 id="known-h">Known limitations</h2>
+    <ul>
+      <li><strong>PDF reports and certificates</strong> aren't yet fully tagged for screen readers. All the same information is available on screen in an accessible form.</li>
+      <li><strong>Charts</strong> are drawn as images. Every figure is also given in a table and in written summaries.</li>
+      <li><strong>QR check-in</strong> needs a phone camera. Staff can always mark attendance instead, so nobody needs a phone.</li>
+    </ul>
+    <p>We're working to fix these, and to have IconsTrail independently audited.</p>
+  </section>
+
+  <section aria-labelledby="feedback-h">
+    <h2 id="feedback-h">Tell us about a problem</h2>
+    <p>If anything in IconsTrail is hard to use, or you need information in a different format, email {{ contact() }}.
+      Please say which page and what happened. We'll reply within 5 working days.</p>
+  </section>
+
+  <section aria-labelledby="how-h">
+    <h2 id="how-h">How we check</h2>
+    <p>Every new page is checked during development with keyboard-only use, at phone, tablet and desktop sizes, with
+      reduced-motion settings and in print. This statement was prepared on 11 December 2026 and will be
+      reviewed at least once a year.</p>
+  </section>
+
+  <p class="legal-links">See also: <a href="/privacy">Privacy notice</a> · <a href="/terms">Terms of use</a></p>
+</article>
+{% endblock %}

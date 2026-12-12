@@ -18,11 +18,21 @@ router = APIRouter(prefix="/app/dashboard", include_in_schema=False)
 COMPARE_METRICS = {
     "attendance_rate": "Attendance rate",
     "check_ins": "Check-ins",
-    "active_learners": "Learners enrolled now",
     "sessions": "Sessions held",
     "milestones": "Milestones achieved",
     "completed": "Completed",
     "certificates": "Certificates issued",
+    "active_learners": "Learners enrolled now",
+}
+# What each measure counts, shown under the comparison so the figures are never ambiguous
+COMPARE_NOTES = {
+    "attendance_rate": "Present plus late, out of all present, late and absent marks in the period. Authorised absences are not counted.",
+    "check_ins": "How many times learners were marked present or late in the period.",
+    "sessions": "Sessions held in the period. Cancelled sessions are not counted.",
+    "milestones": "Milestones learners achieved in the period.",
+    "completed": "Enrolments marked as completed in the period.",
+    "certificates": "Certificates issued in the period. Revoked certificates are not counted.",
+    "active_learners": "Learners enrolled today. This measure does not change with the period.",
 }
 
 
@@ -84,6 +94,8 @@ def dashboard(
         "outcomes": [data["outcomes"]["completed"], data["outcomes"]["transferred"], data["outcomes"]["withdrawn"]],
         "compare": {
             "names": [c["name"] for c in data["courses"]],
+            "ids": [c["id"] for c in data["courses"]],
+            "notes": COMPARE_NOTES,
             "metrics": {key: [c[key] for c in data["courses"]] for key in COMPARE_METRICS},
         },
     }
@@ -126,4 +138,4 @@ def dashboard_report(
         content=pdf,
         media_type="application/pdf",
         headers={"Content-Disposition": f'attachment; filename="{filename}"'},
-    )
+    )

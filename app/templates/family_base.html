@@ -1,7 +1,8 @@
 {% extends "base.html" %}
 {# Every family page extends this. "user" is never set here, so staff links never appear. #}
 
-{% block home_href %}/family{% endblock %}
+{# Signed in families go to their area; anyone else goes back to the main homepage #}
+{% block home_href %}{{ '/family' if family else '/' }}{% endblock %}
 
 {% block nav %}
 <nav aria-label="Family account" class="account-nav">

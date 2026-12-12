@@ -11,9 +11,9 @@
   <link rel="icon" href="{{ url_for('static', path='brand/iconstrail-favicon.svg') }}" type="image/svg+xml">
   <link rel="apple-touch-icon" href="{{ url_for('static', path='brand/apple-touch-icon.png') }}">
 
-  <link rel="stylesheet" href="{{ url_for('static', path='brand/brand.css') }}">
-  <link rel="stylesheet" href="{{ url_for('static', path='css/app.css') }}">
-  <script src="{{ url_for('static', path='js/app.js') }}" defer></script>
+  <link rel="stylesheet" href="{{ asset('brand/brand.css') }}">
+  <link rel="stylesheet" href="{{ asset('css/app.css') }}">
+  <script src="{{ asset('js/app.js') }}" defer></script>
   {% block head %}{% endblock %}
 </head>
 <body>
@@ -50,7 +50,20 @@
   </main>
 
   <footer class="site-footer">
-    <p>IconsTrail · open source community learning platform</p>
+    <nav aria-label="About IconsTrail">
+      <ul class="footer-links">
+        {# These open in a new tab, so nobody loses their place or an unsaved form #}
+        {% set new_tab = 'target="_blank" rel="noopener"' %}
+        {% set nt %}<span class="ext-icon" aria-hidden="true">↗</span><span class="visually-hidden"> (opens in a new tab)</span>{% endset %}
+        <li><a href="/privacy" {{ new_tab | safe }}>Privacy{{ nt }}</a></li>
+        <li><a href="/terms" {{ new_tab | safe }}>Terms{{ nt }}</a></li>
+        <li><a href="/accessibility" {{ new_tab | safe }}>Accessibility{{ nt }}</a></li>
+        <li><a href="/verify" {{ new_tab | safe }}>Check a certificate{{ nt }}</a></li>
+        {% if contact_email %}<li><a href="mailto:{{ contact_email }}">Contact<span class="visually-hidden"> (opens your email app)</span></a></li>{% endif %}
+        <li><a href="https://github.com/mayowaolokun/iconstrail" {{ new_tab | safe }}>Open source code{{ nt }}</a></li>
+      </ul>
+    </nav>
+    <p>IconsTrail · free, open source community learning platform</p>
   </footer>
 </body>
-</html>
+</html>

@@ -2,7 +2,8 @@
 
 Rules:
 - cancelled sessions never count, and only sessions that have already started are "held"
-- attendance = present + late; attendance rate = (present + late) / all marks taken
+- attendance = present + late; attendance rate = (present + late) / (present + late + absent)
+- authorised absences are recorded but left out of the rate (see app/attendance.py)
 - progress uses active enrolments and active (non-retired) milestones only
 """
 from collections import defaultdict
@@ -21,6 +22,7 @@ from app.models import (
     MilestoneProgress,
     Track,
 )
+from app.attendance import ATTENDED, COUNTED
 from app.templating import UK
 
 MAX_RANGE_DAYS = 731  # two years
@@ -139,7 +141,8 @@ def compute(db: Session, organisation_id: int, start: date, end: date, track_ids
             .join(LearningSession, Attendance.session_id == LearningSession.id)
             .where(Attendance.session_id.in_(session_ids))
         ).all()
-    attended = [m for m in marks if m.status in ("present", "late")]
+    attended = [m for m in marks if m.status in ATTENDED]
+    counted = [m for m in marks if m.status in COUNTED]
     active_ids = {m.learner_id for m in attended}
     sessions_per_learner = defaultdict(int)
     for m in attended:
@@ -245,19 +248,20 @@ def compute(db: Session, organisation_id: int, start: date, end: date, track_ids
     present = sum(1 for m in marks if m.status == "present")
     late = sum(1 for m in marks if m.status == "late")
     absent = sum(1 for m in marks if m.status == "absent")
+    authorised = sum(1 for m in marks if m.status == "authorised")
 
     result = {
         "kpis": {
             "active_learners": len(active_ids),
             "sessions_held": len(session_ids),
             "check_ins": len(attended),
-            "attendance_rate": percent(len(attended), len(marks)),
+            "attendance_rate": percent(len(attended), len(counted)),
             "new_learners": len(joined),
             "milestones": len(milestones),
             "completed": outcomes["completed"],
             "certificates": len(cert_rows),
             "returning_rate": percent(returning, len(active_ids)),
-            "present": present, "late": late, "absent": absent,
+            "present": present, "late": late, "absent": absent, "authorised": authorised,
         },
         "months": months,
         "outcomes": outcomes,
@@ -272,7 +276,7 @@ def compute(db: Session, organisation_id: int, start: date, end: date, track_ids
             learner_bands = dict(db.execute(
                 select(Learner.id, Learner.age_band).where(Learner.id.in_(active_ids))
             ).all())
-        marks_by_band = defaultdict(lambda: [0, 0])  # [attended, all marks]
+        marks_by_band = defaultdict(lambda: [0, 0])  # [attended, marks counted in the rate]
         band_of_learner = {}
         for m in marks:
             band = learner_bands.get(m.learner_id) if m.learner_id in learner_bands else None
@@ -280,8 +284,10 @@ def compute(db: Session, organisation_id: int, start: date, end: date, track_ids
                 band = db.scalar(select(Learner.age_band).where(Learner.id == m.learner_id)) \
                     if m.learner_id not in band_of_learner else band_of_learner[m.learner_id]
             band_of_learner[m.learner_id] = band
+            if m.status not in COUNTED:
+                continue
             marks_by_band[band][1] += 1
-            if m.status in ("present", "late"):
+            if m.status in ATTENDED:
                 marks_by_band[band][0] += 1
 
         progress = progress_fn(db, list(active_ids)) if (progress_fn and active_ids) else {}
@@ -320,8 +326,10 @@ def compute(db: Session, organisation_id: int, start: date, end: date, track_ids
         ).all())
         marks_by_course = defaultdict(lambda: [0, 0])
         for m in marks:
+            if m.status not in COUNTED:
+                continue
             marks_by_course[m.track_id][1] += 1
-            if m.status in ("present", "late"):
+            if m.status in ATTENDED:
                 marks_by_course[m.track_id][0] += 1
         milestones_by_course = defaultdict(int)
         for row in milestones:
@@ -353,4 +361,4 @@ def change(current: int | None, previous: int | None, points: bool = False) -> d
     if previous == 0:
         return {"direction": "up", "text": "new"} if current > 0 else {"direction": "same", "text": "no change"}
     diff = round((current - previous) / previous * 100)
-    return {"direction": "up" if diff > 0 else "down" if diff < 0 else "same", "text": f"{abs(diff)}%"}
+    return {"direction": "up" if diff > 0 else "down" if diff < 0 else "same", "text": f"{abs(diff)}%"}

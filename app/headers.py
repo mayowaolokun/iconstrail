@@ -1,10 +1,10 @@
 """Security headers added to every response."""
 from app.config import settings
 
-# Scripts: our own inline scripts plus Chart.js from jsDelivr. Nothing may frame IconsTrail.
+# Scripts: only IconsTrail's own (Chart.js is served from /static/vendor). Nothing may frame IconsTrail.
 CONTENT_SECURITY_POLICY = "; ".join([
     "default-src 'self'",
-    "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net",
+    "script-src 'self' 'unsafe-inline'",
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data:",
     "font-src 'self'",

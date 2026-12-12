@@ -27,6 +27,11 @@ class Settings(BaseSettings):
     smtp_password: str | None = None
     mail_from: str = "IconsTrail <no-reply@iconstrail.app>"
 
+    # Contact for privacy and support questions, shown in the legal pages, footer and homepage.
+    # OPERATOR_NAME is optional: if set, the legal pages name who runs this copy; if not, "the IconsTrail project".
+    contact_email: str | None = None
+    operator_name: str | None = None
+
     @field_validator("database_url")
     @classmethod
     def use_psycopg_driver(cls, value: str) -> str:

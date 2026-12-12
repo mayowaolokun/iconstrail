@@ -17,6 +17,7 @@
     {% if s.is_cancelled and s.cancel_note %}<p class="small">Reason: {{ s.cancel_note }}</p>{% endif %}
   </div>
   <div class="head-actions no-print">
+    <a class="btn btn-ghost" href="/app/sessions/{{ s.id }}/sign-in-sheet.pdf">Sign-in sheet (PDF)</a>
     <button class="btn btn-ghost" type="button" onclick="window.print()">Print register</button>
   </div>
 </div>
@@ -80,6 +81,7 @@
     <li class="chip-present"><strong id="count-present">{{ counts.present }}</strong> present</li>
     <li class="chip-late"><strong id="count-late">{{ counts.late }}</strong> late</li>
     <li class="chip-absent"><strong id="count-absent">{{ counts.absent }}</strong> absent</li>
+    <li class="chip-authorised"><strong id="count-authorised">{{ counts.authorised }}</strong> authorised absence</li>
     <li class="chip-unmarked"><strong id="count-unmarked">{{ counts.unmarked }}</strong> not marked</li>
   </ul>
   <p id="register-announcer" class="visually-hidden" aria-live="polite"></p>
@@ -104,7 +106,7 @@
         <div class="mark-buttons" role="group" aria-label="Attendance for {{ l.display_name }}">
           {% for key, label in marks.items() %}
           <button class="mark-btn mark-{{ key }}" type="submit" name="mark" value="{{ key }}"
-                  aria-pressed="{{ 'true' if m and m.status == key else 'false' }}">{{ label }}</button>
+                  aria-pressed="{{ 'true' if m and m.status == key else 'false' }}">{{ label }}{% if key == "authorised" %}<span class="visually-hidden"> absence</span>{% endif %}</button>
           {% endfor %}
           <button class="mark-clear" type="submit" name="mark" value="clear" {% if not m %}hidden{% endif %}>
             Clear<span class="visually-hidden"> mark for {{ l.display_name }}</span>
@@ -127,7 +129,7 @@
   (() => {
     const announcer = document.getElementById("register-announcer");
     const setCounts = (c) => {
-      for (const key of ["present", "late", "absent", "unmarked"]) {
+      for (const key of ["present", "late", "absent", "authorised", "unmarked"]) {
         const el = document.getElementById(`count-${key}`);
         if (el) el.textContent = c[key];
       }

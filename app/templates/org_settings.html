@@ -99,6 +99,27 @@
         </div>
       </div>
     </div>
+
+    <h3 class="settings-sub">Needs attention</h3>
+    <p class="hint">The Attendance page lists learners who may need a call or a check-in. Authorised absences never count towards either rule.</p>
+    <div class="settings-grid">
+      {% for name, label, hint, unit, lo, hi in [
+        ("attention_rate", "Flag learners whose attendance rate is below", "A percentage from 0 to 100. Only learners with at least 3 marks are checked.", "%", 0, 100),
+        ("attention_missed", "Or who have been absent this many sessions in a row", "From 1 to 10. Sessions not marked are skipped.", "sessions", 1, 10),
+      ] %}
+      <div class="field{% if field_errors.get(name) %} field-has-error{% endif %}">
+        <label for="{{ name }}">{{ label }}</label>
+        <p class="hint" id="{{ name }}-hint">{{ hint }}</p>
+        {% if field_errors.get(name) %}<p class="field-error" id="{{ name }}-error"><span class="visually-hidden">Error: </span>{{ field_errors[name] }}</p>{% endif %}
+        <div class="input-with-unit">
+          <input id="{{ name }}" name="{{ name }}" type="number" min="{{ lo }}" max="{{ hi }}" inputmode="numeric"
+            value="{{ values[name] }}" class="input-short"
+            aria-describedby="{{ name }}-hint{% if field_errors.get(name) %} {{ name }}-error{% endif %}">
+          <span aria-hidden="true">{{ unit }}</span>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
   </section>
 
   <section class="panel" aria-labelledby="family-title">
@@ -171,4 +192,4 @@
     master.form.addEventListener("submit", () => group.querySelectorAll("input").forEach((i) => (i.disabled = false)));
   })();
 </script>
-{% endblock %}
+{% endblock %}

@@ -11,6 +11,7 @@ from app.csrf import check_csrf
 from app.database import get_db
 from app.dependencies import get_optional_user
 from app.invites import hash_token, invite_expiry, is_expired, new_token
+from app.legal import TERMS_VERSION
 from app.mailer import send_email
 from app.models import Invitation, Organisation, User
 from app.routers.auth import unique_slug
@@ -66,9 +67,22 @@ def forbidden(request: Request, user: User):
     )
 
 
+def _preview_dates() -> dict:
+    """Thursdays for the homepage preview card, so its example dates never look stale."""
+    from datetime import timedelta
+    from app.analytics import uk_today
+    today = uk_today()
+    nxt = today + timedelta(days=(3 - today.weekday()) % 7 or 7)
+    past = [nxt - timedelta(weeks=n) for n in (1, 2, 3)]
+    return {
+        "next": f"Thursday {nxt.day} {nxt:%B}",
+        "past": [f"Thu {d.day} {d:%b}" for d in past],
+    }
+
+
 @router.get("/")
 def home(request: Request, user: User | None = Depends(get_optional_user)):
-    return templates.TemplateResponse(request, "home.html", {"user": user})
+    return templates.TemplateResponse(request, "home.html", {"user": user, "preview": _preview_dates()})
 
 
 # ---------- Sign up ----------
@@ -88,6 +102,7 @@ def signup_submit(
     email: str = Form(""),
     password: str = Form(""),
     confirm_password: str = Form(""),
+    accept_terms: str = Form(""),
     csrf_token: str = Form(""),
     db: Session = Depends(get_db),
 ):
@@ -110,6 +125,8 @@ def signup_submit(
 
     if password != confirm_password:
         errors.append(("confirm_password", "The two passwords do not match."))
+    if not accept_terms:
+        errors.append(("accept_terms", "Terms: tick the box to agree to the terms of use."))
 
     if data and not errors:
         if db.scalar(select(User.id).where(User.email == data.email.lower())):
@@ -117,13 +134,15 @@ def signup_submit(
 
     if errors:
         return templates.TemplateResponse(
-            request, "signup.html", {"values": values, "errors": errors},
+            request, "signup.html", {"values": {**values, "accept_terms": accept_terms}, "errors": errors},
             status_code=status.HTTP_400_BAD_REQUEST,
         )
 
     organisation = Organisation(
         name=data.organisation_name,
         slug=unique_slug(db, data.organisation_name),
+        terms_accepted_at=datetime.now(timezone.utc),  # record of who agreed, when, and to which version
+        terms_version=TERMS_VERSION,
     )
     user = User(
         organisation=organisation,

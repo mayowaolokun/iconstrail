@@ -287,7 +287,7 @@ def build_report(*, org_name: str, start: date, end: date, course_name: str | No
     for line in [
         "Active learners: learners who attended (present or late) at least one session in the period.",
         "Sessions held: sessions that started in the period. Cancelled sessions are never counted.",
-        "Attendance rate: present plus late, as a share of all register marks taken. Learners with no mark are not counted.",
+        "Attendance rate: present plus late, as a share of present, late and absent marks. Authorised absences and learners with no mark are not counted.",
         "Milestones achieved: milestones recorded for learners during the period.",
         f"{W['Courses']} completed: enrolments marked completed, which requires every milestone on the "
         f"{W['course']} to be achieved.",
@@ -300,4 +300,4 @@ def build_report(*, org_name: str, start: date, end: date, course_name: str | No
     ]:
         pdf.note(f"·  {line}")
 
-    return bytes(pdf.output())
+    return bytes(pdf.output())

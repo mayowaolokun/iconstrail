@@ -33,6 +33,8 @@ def settings_page(request, user, values=None, errors=None, status_code=200):
             "learner_name_default": org.learner_name_default,
             "check_in_minutes": org.check_in_minutes,
             "late_after_minutes": str(org.late_after_minutes),
+            "attention_rate": str(org.attention_rate),
+            "attention_missed": str(org.attention_missed),
             "family_access": org.family_access,
             "family_show_attendance": org.family_show_attendance,
             "family_show_progress": org.family_show_progress,
@@ -73,6 +75,8 @@ def settings_save(
     learner_name_default: str = Form("full"),
     check_in_minutes: str = Form("60"),
     late_after_minutes: str = Form("10"),
+    attention_rate: str = Form("75"),
+    attention_missed: str = Form("3"),
     family_access: str = Form(""),
     family_show_attendance: str = Form(""),
     family_show_progress: str = Form(""),
@@ -93,6 +97,8 @@ def settings_save(
         "learner_name_default": learner_name_default,
         "check_in_minutes": int(check_in_minutes) if check_in_minutes.isdigit() else 60,
         "late_after_minutes": late_after_minutes.strip(),
+        "attention_rate": attention_rate.strip(),
+        "attention_missed": attention_missed.strip(),
         # A ticked checkbox sends a value; an unticked one sends nothing
         "family_access": bool(family_access),
         "family_show_attendance": bool(family_show_attendance),
@@ -116,6 +122,10 @@ def settings_save(
         errors.append(("check_in_minutes", "Check-in stays open: choose one of the options."))
     if not values["late_after_minutes"].isdigit() or not 0 <= int(values["late_after_minutes"]) <= 60:
         errors.append(("late_after_minutes", "Late after: enter a number of minutes from 0 to 60."))
+    if not values["attention_rate"].isdigit() or not 0 <= int(values["attention_rate"]) <= 100:
+        errors.append(("attention_rate", "Needs attention below: enter a percentage from 0 to 100."))
+    if not values["attention_missed"].isdigit() or not 1 <= int(values["attention_missed"]) <= 10:
+        errors.append(("attention_missed", "Absences in a row: enter a number from 1 to 10."))
 
     if errors:
         return settings_page(request, user, values, errors, status_code=status.HTTP_400_BAD_REQUEST)
@@ -136,6 +146,8 @@ def settings_save(
     update("learner_name_default", values["learner_name_default"], "Default name shown", lambda v: NAME_CHOICES[v].lower())
     update("check_in_minutes", values["check_in_minutes"], "Check-in duration", duration)
     update("late_after_minutes", int(values["late_after_minutes"]), "Late after", duration)
+    update("attention_rate", int(values["attention_rate"]), "Needs attention below", lambda v: f"{v}%")
+    update("attention_missed", int(values["attention_missed"]), "Absences in a row before flagging")
     update("family_access", values["family_access"], "Family access", yes_no)
     update("family_show_attendance", values["family_show_attendance"], "Families see attendance", yes_no)
     update("family_show_progress", values["family_show_progress"], "Families see progress", yes_no)

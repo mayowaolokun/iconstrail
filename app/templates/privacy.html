@@ -1,0 +1,193 @@
+{% extends "family_base.html" if family else "base.html" %}
+{% from "_legal.html" import operator, contact, setup_warning %}
+
+{% block title %}Privacy notice{% endblock %}
+
+{% block content %}
+<article class="legal" aria-labelledby="privacy-title">
+  <h1 id="privacy-title">Privacy notice</h1>
+  <p class="lead">How IconsTrail looks after personal information, in plain English.</p>
+  <p class="small">Version {{ version }} · Last updated 11 December 2026</p>
+  {{ setup_warning() }}
+
+  <nav class="legal-contents" aria-label="On this page">
+    <h2 class="visually-hidden">On this page</h2>
+    <ol>
+      <li><a href="#who">Who we are</a></li>
+      <li><a href="#roles">Two kinds of information</a></li>
+      <li><a href="#what">What information is held</a></li>
+      <li><a href="#children">Children</a></li>
+      <li><a href="#why">Why we use our own information, and the law we rely on</a></li>
+      <li><a href="#never">What we never do</a></li>
+      <li><a href="#sharing">Services we use</a></li>
+      <li><a href="#where">Where information is stored</a></li>
+      <li><a href="#keep">How long it's kept</a></li>
+      <li><a href="#cookies">Cookies</a></li>
+      <li><a href="#security">Keeping it safe</a></li>
+      <li><a href="#rights">Your rights</a></li>
+      <li><a href="#complaints">Questions and complaints</a></li>
+    </ol>
+  </nav>
+
+  <section id="who" aria-labelledby="who-h">
+    <h2 id="who-h">1. Who we are</h2>
+    <p>IconsTrail is an open source platform that helps clubs, libraries, schools and community groups record attendance,
+      progress and certificates. This copy of IconsTrail is run by <strong>{{ operator() }}</strong> ("we" in this notice).
+      You can contact us at {{ contact() }}.</p>
+    <p>IconsTrail's code is open source, so other people can run their own copies. This notice only covers this copy.</p>
+  </section>
+
+  <section id="roles" aria-labelledby="roles-h">
+    <h2 id="roles-h">2. Two kinds of information</h2>
+    <div class="table-wrap" role="region" aria-labelledby="roles-h" tabindex="0">
+      <table class="table">
+        <thead><tr><th scope="col">Information</th><th scope="col">Who decides how it's used</th><th scope="col">Who to contact first</th></tr></thead>
+        <tbody>
+          <tr>
+            <th scope="row">Records an organisation keeps in IconsTrail: its learners, attendance, progress, certificates and family connections</th>
+            <td><strong>The organisation</strong> (the club, library or school) is the <em>controller</em>. We store and process it for them, on their instructions, as their <em>processor</em>.</td>
+            <td>The organisation. We'll help them answer.</td>
+          </tr>
+          <tr>
+            <th scope="row">Information about running the service itself: sign-in accounts, emails we send, security records, and messages you send us</th>
+            <td><strong>We</strong> are the controller.</td>
+            <td>Us, at {{ contact() }}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p>Each organisation using IconsTrail should give its learners and families its own privacy information explaining why it keeps their records.</p>
+  </section>
+
+  <section id="what" aria-labelledby="what-h">
+    <h2 id="what-h">3. What information is held</h2>
+    <dl class="legal-list">
+      <dt>Staff and admins</dt>
+      <dd>Name, email address, job title (optional), role, a securely scrambled version of the password (never the password itself), and when they last changed it.</dd>
+      <dt>Learners</dt>
+      <dd>Whatever the organisation enters: first name, last name and/or nickname, an age band (such as 8 to 11, never a date of birth), the courses they're on, attendance marks, milestones achieved and certificates issued. Learners don't have their own accounts.</dd>
+      <dt>Parents and carers (only where the organisation uses the family area)</dt>
+      <dd>Name, email address, scrambled password, relationship to the learner, the consent they gave (with the date and wording), their email choices and when they last signed in.</dd>
+      <dt>Phones used for self check-in</dt>
+      <dd>A random marker stored on the phone, so the same phone can't check several people in, and (if chosen) which learner the phone belongs to, so they don't have to pick their name each time.</dd>
+      <dt>Organisation details</dt>
+      <dd>Organisation name, contact email, settings, logo, and the date its admin accepted these terms.</dd>
+      <dt>Activity records</dt>
+      <dd>A log of important changes (for example "milestone achieved" or "certificate revoked"), showing who made them and when, so organisations can check their records are accurate.</dd>
+    </dl>
+  </section>
+
+  <section id="children" aria-labelledby="children-h">
+    <h2 id="children-h">4. Children</h2>
+    <p>Many learners are children. Children don't sign in to IconsTrail; staff record their attendance and progress, and children only appear on screens used by their organisation's staff and, if the organisation chooses, by their own connected parents or carers.</p>
+    <p>Organisations are responsible for having a lawful reason to keep children's records and, where needed, for getting parents' or carers' agreement. A parent or carer can only see a child's information after accepting an invitation from the organisation and giving consent, and the organisation can end that access at any time.</p>
+  </section>
+
+  <section id="why" aria-labelledby="why-h">
+    <h2 id="why-h">5. Why we use our own information, and the law we rely on</h2>
+    <div class="table-wrap" role="region" aria-labelledby="why-h" tabindex="0">
+      <table class="table">
+        <thead><tr><th scope="col">What we do</th><th scope="col">Lawful basis (UK GDPR)</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Provide accounts, sign-in and the features an organisation has signed up for</th><td>Contract: it's needed to provide the service</td></tr>
+          <tr><th scope="row">Send service emails: invitations, password resets, certificates, progress and cancellation notices</th><td>Contract, and our legitimate interest in the service working as intended. Families can turn off progress emails in their account.</td></tr>
+          <tr><th scope="row">Keep the service secure, prevent misuse and fix problems</th><td>Legitimate interests</td></tr>
+          <tr><th scope="row">Reply to messages you send us</th><td>Legitimate interests</td></tr>
+          <tr><th scope="row">Count totals across the whole service, such as the number of organisations or sessions held, to report on growth and impact</th><td>Legitimate interests. These figures are totals only and never identify a person.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="never" aria-labelledby="never-h">
+    <h2 id="never-h">6. What we never do</h2>
+    <ul>
+      <li>We never sell personal information or share it for advertising.</li>
+      <li>We don't use advertising or tracking cookies, or analytics that follow people around the web.</li>
+      <li>We don't use anyone's information to train artificial intelligence.</li>
+      <li>We don't look at an organisation's records unless they ask us to help, or we must to keep the service secure or meet a legal duty.</li>
+    </ul>
+  </section>
+
+  <section id="sharing" aria-labelledby="sharing-h">
+    <h2 id="sharing-h">7. Services we use</h2>
+    <p>We use a small number of trusted companies ("sub-processors") to run IconsTrail. Each only gets what it needs for its job and is bound by data protection terms.</p>
+    <div class="table-wrap" role="region" aria-labelledby="sharing-h" tabindex="0">
+      <table class="table">
+        <thead><tr><th scope="col">Company</th><th scope="col">What it does</th><th scope="col">Where</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Render</th><td>Hosts the IconsTrail app and its database, including backups</td><td>Frankfurt, Germany (EU) data centre</td></tr>
+          <tr><th scope="row">Brevo</th><td>Delivers the emails IconsTrail sends</td><td>European Union</td></tr>
+          <tr><th scope="row">Cloudflare</th><td>Looks after the iconstrail.org domain name and forwards emails sent to our contact address</td><td>Global network</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>We'll update this list before adding a new company, and tell organisations about the change.</p>
+    <p>We may also share information if the law requires it, or to protect someone from serious harm.</p>
+  </section>
+
+  <section id="where" aria-labelledby="where-h">
+    <h2 id="where-h">8. Where information is stored</h2>
+    <p>IconsTrail's database is kept in the European Union (Frankfurt, Germany), which the UK recognises as giving an adequate level of protection. Some of our providers are based in, or may access systems from, other countries such as the United States; where that happens, they use safeguards approved under UK law, such as standard contractual clauses.</p>
+  </section>
+
+  <section id="keep" aria-labelledby="keep-h">
+    <h2 id="keep-h">9. How long it's kept</h2>
+    <ul>
+      <li><strong>Organisation records</strong> are kept for as long as the organisation uses IconsTrail. Organisations can archive learners, and can ask us to delete their records.</li>
+      <li><strong>If an organisation leaves</strong>, we delete its records within 30 days of being asked, unless the law requires us to keep something.</li>
+      <li><strong>Backups:</strong> deleted information can remain in our hosting provider's backups for up to 7 days, after which it's gone for good.</li>
+      <li><strong>Family access</strong> that has ended is kept as a consent record for the organisation, until the organisation's records are deleted.</li>
+      <li><strong>Password reset links</strong> stop working after 1 hour, and <strong>invitations</strong> after 7 days (staff) or 14 days (families).</li>
+      <li><strong>Emails to our contact address</strong> are kept only as long as needed to deal with them.</li>
+    </ul>
+  </section>
+
+  <section id="cookies" aria-labelledby="cookies-h">
+    <h2 id="cookies-h">10. Cookies</h2>
+    <p>IconsTrail only uses cookies that are <strong>strictly necessary</strong> for it to work, so it doesn't ask for cookie consent. There are no advertising or analytics cookies.</p>
+    <div class="table-wrap" role="region" aria-labelledby="cookies-h" tabindex="0">
+      <table class="table">
+        <thead><tr><th scope="col">Cookie</th><th scope="col">What it's for</th><th scope="col">How long</th></tr></thead>
+        <tbody>
+          <tr><th scope="row"><code>session</code></th><td>Keeps you signed in, and protects forms from being submitted by other websites</td><td>Up to 14 days, or until you sign out</td></tr>
+          <tr><th scope="row"><code>it_device</code></th><td>A random marker on a phone used for self check-in, so one phone can't check several people in</td><td>180 days</td></tr>
+          <tr><th scope="row"><code>it_me</code></th><td>Remembers which learner a phone belongs to, only if "Remember me on this phone" is ticked when checking in</td><td>180 days, or until someone checks in on that phone with the box unticked</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="security" aria-labelledby="security-h">
+    <h2 id="security-h">11. Keeping it safe</h2>
+    <ul>
+      <li>All connections are encrypted (HTTPS), and the database only accepts connections from the IconsTrail app.</li>
+      <li>Passwords are stored scrambled with Argon2, a strong method designed for passwords, so nobody (including us) can read them.</li>
+      <li>Each organisation's records are kept separate, and every page checks that you belong to the organisation whose records you're viewing.</li>
+      <li>Parents' and carers' accounts are completely separate from staff accounts, and can only ever see their own connected children.</li>
+      <li>Changing a password signs out every other device. Daily backups protect against loss.</li>
+    </ul>
+    <p>If something goes wrong that puts people's information at risk, we'll tell affected organisations without undue delay, and report it to the Information Commissioner's Office where the law requires.</p>
+  </section>
+
+  <section id="rights" aria-labelledby="rights-h">
+    <h2 id="rights-h">12. Your rights</h2>
+    <p>Under UK data protection law you can ask to see the information held about you, have it corrected or deleted, restrict or object to how it's used, and receive a copy to take elsewhere. Some rights have limits depending on the situation.</p>
+    <ul>
+      <li><strong>For records kept by your club, library or school</strong> (for example a child's attendance), please ask the organisation first. They decide, and we'll help them.</li>
+      <li><strong>For your own sign-in account or our service records</strong>, contact us at {{ contact() }}.</li>
+    </ul>
+    <p>We'll reply within one month. There's no charge.</p>
+  </section>
+
+  <section id="complaints" aria-labelledby="complaints-h">
+    <h2 id="complaints-h">13. Questions and complaints</h2>
+    <p>Please contact us first at {{ contact() }} and we'll do our best to help. You also have the right to complain to the
+      Information Commissioner's Office (ICO), the UK's data protection regulator, at
+      <a href="https://ico.org.uk/make-a-complaint/">ico.org.uk/make-a-complaint</a>.</p>
+    <p>We'll update this notice when things change, and show the date of the latest version at the top.</p>
+  </section>
+
+  <p class="legal-links">See also: <a href="/terms">Terms of use</a> · <a href="/accessibility">Accessibility statement</a></p>
+</article>
+{% endblock %}

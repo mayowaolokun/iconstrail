@@ -1,0 +1,118 @@
+{% extends "family_base.html" if family else "base.html" %}
+{% from "_legal.html" import operator, contact, setup_warning %}
+
+{% block title %}Terms of use{% endblock %}
+
+{% block content %}
+<article class="legal" aria-labelledby="terms-title">
+  <h1 id="terms-title">Terms of use</h1>
+  <p class="lead">The agreement between organisations using this copy of IconsTrail and its operator, including how we look after your records.</p>
+  <p class="small">Version {{ version }} · Last updated 11 December 2026</p>
+  {{ setup_warning() }}
+
+  <nav class="legal-contents" aria-label="On this page">
+    <h2 class="visually-hidden">On this page</h2>
+    <ol>
+      <li><a href="#about">About these terms</a></li>
+      <li><a href="#accounts">Accounts</a></li>
+      <li><a href="#your-duties">Your responsibilities as an organisation</a></li>
+      <li><a href="#use">Acceptable use</a></li>
+      <li><a href="#processing">How we process your records (data processing terms)</a></li>
+      <li><a href="#service">The service</a></li>
+      <li><a href="#ending">Leaving IconsTrail</a></li>
+      <li><a href="#liability">Responsibility for loss</a></li>
+      <li><a href="#changes">Changes and the law</a></li>
+    </ol>
+  </nav>
+
+  <section id="about" aria-labelledby="about-h">
+    <h2 id="about-h">1. About these terms</h2>
+    <p>This copy of IconsTrail is run by <strong>{{ operator() }}</strong> ("we"), contactable at {{ contact() }}.
+      These terms apply to every organisation ("you") that creates an account, and to everyone it invites. The person who
+      creates the organisation accepts them on its behalf and confirms they're allowed to.</p>
+    <p>IconsTrail is currently free to use. Its code is open source under the MIT licence, which is separate from these
+      terms and covers the code, not this hosted service.</p>
+  </section>
+
+  <section id="accounts" aria-labelledby="accounts-h">
+    <h2 id="accounts-h">2. Accounts</h2>
+    <ul>
+      <li>Only invite people who work or volunteer for your organisation, and give admin rights only to people you trust to manage records.</li>
+      <li>Everyone must keep their password private and use their own account. Tell us straight away if you think an account has been misused.</li>
+      <li>Remove access promptly when someone leaves, using the Team page.</li>
+    </ul>
+  </section>
+
+  <section id="your-duties" aria-labelledby="your-duties-h">
+    <h2 id="your-duties-h">3. Your responsibilities as an organisation</h2>
+    <p>For the records you keep in IconsTrail, your organisation is the <em>controller</em> under UK data protection law. That means you:</p>
+    <ul>
+      <li>decide what records to keep and must have a lawful reason for keeping them;</li>
+      <li>tell your learners, and their parents or carers where relevant, what you record and why, in your own privacy information;</li>
+      <li>get a parent's or carer's agreement where the law or your own policies require it;</li>
+      <li>only record what you need, and keep it accurate;</li>
+      <li>don't enter sensitive details (such as health information) in free-text fields unless you have a lawful reason and need to;</li>
+      <li>only invite a parent or carer to see a child's information once you've confirmed they're responsible for that child;</li>
+      <li>remain responsible for safeguarding. IconsTrail is a record-keeping tool and doesn't replace your safeguarding procedures.</li>
+    </ul>
+  </section>
+
+  <section id="use" aria-labelledby="use-h">
+    <h2 id="use-h">4. Acceptable use</h2>
+    <p>You must not use IconsTrail to break the law, harm or harass anyone, send spam, upload anything malicious, try to reach
+      another organisation's records, or test or disrupt our security without our written permission. We may suspend accounts
+      that do, telling you why where we can.</p>
+  </section>
+
+  <section id="processing" aria-labelledby="processing-h">
+    <h2 id="processing-h">5. How we process your records (data processing terms)</h2>
+    <p>When we store and handle your organisation's records, we act as your <em>processor</em>. These terms form the agreement
+      required by Article 28 of the UK GDPR. We will:</p>
+    <ol>
+      <li>only process your records to provide IconsTrail, following your instructions (given through how you use the service, or in writing), unless the law requires otherwise, in which case we'll tell you unless the law forbids it;</li>
+      <li>make sure anyone who can access your records is bound to keep them confidential;</li>
+      <li>keep your records secure, as described in our <a href="/privacy#security">privacy notice</a>;</li>
+      <li>only use the sub-processors listed in our <a href="/privacy#sharing">privacy notice</a>, on terms that protect your records in the same way, and tell you before adding or replacing one so you can object;</li>
+      <li>help you respond when people ask to use their data protection rights;</li>
+      <li>tell you without undue delay after becoming aware of a breach affecting your records, and help you meet your own duties;</li>
+      <li>help you with data protection impact assessments and with the regulator, where reasonably needed;</li>
+      <li>when you leave, delete your records (or give you a copy first, if you ask), unless the law requires us to keep them; and</li>
+      <li>give you the information you need to show we meet these duties, and allow reasonable checks.</li>
+    </ol>
+    <p>The records are about your learners, their parents or carers, and your staff, and are processed for as long as you use
+      IconsTrail, for the purposes of recording attendance, progress and certificates, and communicating with families.</p>
+  </section>
+
+  <section id="service" aria-labelledby="service-h">
+    <h2 id="service-h">6. The service</h2>
+    <ul>
+      <li>We aim to keep IconsTrail available and reliable, with daily backups, but we can't promise it will never be interrupted, for example during maintenance.</li>
+      <li>We may improve or change features. If a change significantly affects how you use IconsTrail, we'll tell you first where we can.</li>
+      <li>Keep your own copies of anything you must not lose, such as printed registers or downloaded reports.</li>
+    </ul>
+  </section>
+
+  <section id="ending" aria-labelledby="ending-h">
+    <h2 id="ending-h">7. Leaving IconsTrail</h2>
+    <p>You can stop using IconsTrail at any time. Email {{ contact() }} to ask for a copy of your records and for them to be
+      deleted. We'll delete them within 30 days, and they'll then disappear from backups within a further 7 days. We may close
+      accounts that have been inactive for a long time, after warning the admins by email.</p>
+  </section>
+
+  <section id="liability" aria-labelledby="liability-h">
+    <h2 id="liability-h">8. Responsibility for loss</h2>
+    <p>IconsTrail is provided free of charge, as it is. As far as the law allows, we aren't responsible for indirect losses, or
+      for losses caused by how an organisation uses IconsTrail. Nothing in these terms limits any responsibility that the law
+      doesn't allow to be limited, including for death or personal injury caused by negligence, or for fraud.</p>
+  </section>
+
+  <section id="changes" aria-labelledby="changes-h">
+    <h2 id="changes-h">9. Changes and the law</h2>
+    <p>If we change these terms, we'll update the date above and tell organisation admins about important changes before they
+      take effect. These terms are governed by the law of England and Wales, and the courts of England and Wales can deal with
+      any dispute.</p>
+  </section>
+
+  <p class="legal-links">See also: <a href="/privacy">Privacy notice</a> · <a href="/accessibility">Accessibility statement</a></p>
+</article>
+{% endblock %}

@@ -11,6 +11,7 @@ from app.database import get_db
 from app.headers import SecurityHeadersMiddleware
 from app.routers import (
     account,
+    attendance_pages,
     auth,
     certificate_pages,
     checkin,
@@ -21,6 +22,7 @@ from app.routers import (
     family_admin,
     family_pages,
     learner_pages,
+    legal_pages,
     learners,
     org_settings,
     pages,
@@ -52,12 +54,14 @@ app.add_middleware(
 app.add_middleware(SecurityHeadersMiddleware)
 
 # Web pages
+app.include_router(legal_pages.router)      # privacy notice, terms, accessibility statement
 app.include_router(pages.router)            # home, sign up, sign in, team list, invites
 app.include_router(settings_pages.router)   # your account, team management
 app.include_router(org_settings.router)     # organisation settings (admins)
 app.include_router(org_settings.logo_router)  # public organisation logo image
 app.include_router(account.router)          # forgot and reset password
 app.include_router(dashboard_pages.router)  # impact dashboard and PDF report
+app.include_router(attendance_pages.router)  # attendance across learners and sessions
 # Certificates go before learner pages: /app/learners/.../certificate would otherwise match a learner route
 app.include_router(certificate_pages.router)  # certificates and the public /verify page
 app.include_router(family_admin.router)     # family access for one learner (admins)
@@ -85,4 +89,4 @@ def health():
 @app.get("/health/db")
 def health_db(db: Session = Depends(get_db)):
     db.execute(text("SELECT 1"))
-    return {"database": "ok"}
+    return {"database": "ok"}

@@ -1,72 +1,246 @@
 {% extends "base.html" %}
 
-{% block title %}Every learner is an icon{% endblock %}
+{% block title %}IconsTrail: attendance, progress and certificates for community learning{% endblock %}
+{% block head %}<meta name="description" content="Free, open source platform for code clubs, libraries, schools and community classes, for children and adults: take attendance in seconds, track every learner's progress, issue verifiable certificates and share impact with funders and families.">{% endblock %}
 
 {% block content %}
-<section class="hero" aria-labelledby="hero-title">
-  <div class="hero-text">
-    <p class="eyebrow">For community learning groups</p>
-    <h1 id="hero-title">Every learner is an icon. Every session builds their trail.</h1>
-    <p class="lead">IconsTrail helps code clubs, youth groups and community classes take attendance in seconds, celebrate each learner's progress and show funders real impact.</p>
+{# ---------- Hero ---------- #}
+<section class="home-hero" aria-labelledby="hero-title">
+  <div class="home-hero-text">
+    <p class="eyebrow">Free and open source · For community learning</p>
+    <h1 id="hero-title">Every learner is an icon. <span class="accent">Every session builds their trail.</span></h1>
+    <p class="lead">IconsTrail helps code clubs, libraries, schools, colleges and community classes, for children and adults alike, take attendance in seconds, follow each learner's progress, award certificates anyone can verify, and show families and funders the difference they make.</p>
     <div class="cta">
       {% if user %}
-        <a class="btn btn-primary" href="/app">Go to your workspace</a>
+        <a class="btn btn-primary btn-large" href="/app">Go to your workspace</a>
       {% else %}
-        <a class="btn btn-primary" href="/signup">Create your organisation</a>
-        <a class="btn btn-ghost" href="/login">Sign in</a>
+        <a class="btn btn-primary btn-large" href="/signup">Create your organisation, free</a>
+        <a class="btn btn-ghost btn-large" href="/login">Sign in</a>
       {% endif %}
     </div>
-    <p class="small">Free and open source. Your data stays separate from every other group.</p>
+    <ul class="trust-list" aria-label="At a glance">
+      <li><span aria-hidden="true">✓</span> Free to use</li>
+      <li><span aria-hidden="true">✓</span> For children and adults</li>
+      <li><span aria-hidden="true">✓</span> Data security and privacy built in</li>
+      <li><span aria-hidden="true">✓</span> Built to WCAG 2.2 AA</li>
+      <li><span aria-hidden="true">✓</span> Nothing to install</li>
+    </ul>
+    <p class="small family-entry">Parent or carer? <a href="/family/login">Sign in to the family area</a></p>
+    <p class="small family-entry-2">Received a certificate? <a href="/verify">Check it is genuine</a></p>
   </div>
-  <div class="hero-art" aria-hidden="true">
-    <div class="hero-glow"></div>
-    <img src="{{ url_for('static', path='brand/iconstrail-mark.svg') }}" alt="" width="320" height="320">
+
+  {# A live-looking preview of a learner's trail, drawn in HTML so it stays sharp and accessible #}
+  <figure class="preview" aria-labelledby="preview-caption">
+    <div class="preview-card">
+      <div class="preview-head">
+        <span class="preview-avatar" aria-hidden="true">A</span>
+        <div>
+          <p class="preview-name">Ada</p>
+          <p class="preview-sub">Python · Thursday Class</p>
+        </div>
+        <span class="preview-pill">On track</span>
+      </div>
+      <div class="preview-trail" aria-hidden="true">
+        {% for i in range(7) %}<span class="pt pt{{ i }}{% if i < 5 %} done{% endif %}"></span>{% endfor %}
+      </div>
+      <p class="preview-progress"><strong>5 of 7</strong> milestones</p>
+      <div class="preview-stats">
+        <div class="ring-wrap">
+          <svg viewBox="0 0 36 36" class="ring" aria-hidden="true">
+            <circle cx="18" cy="18" r="15.5" class="ring-bg"/>
+            <circle cx="18" cy="18" r="15.5" class="ring-fg"/>
+          </svg>
+          <span class="ring-label"><strong>92%</strong><span>attendance</span></span>
+        </div>
+        <ul class="preview-list">
+          <li><span class="mark mark-present">Present</span> {{ preview.past[0] }}</li>
+          <li><span class="mark mark-late">Late</span> {{ preview.past[1] }}</li>
+          <li><span class="mark mark-present">Present</span> {{ preview.past[2] }}</li>
+        </ul>
+      </div>
+      <div class="preview-next">
+        <span class="next-label">Next session</span>
+        <span>{{ preview.next }}, 17:00</span>
+      </div>
+    </div>
+    <div class="preview-badge" aria-hidden="true">
+      <span class="badge-icon">★</span>
+      <span><strong>Certificate issued</strong><span class="block small">Code IT-7K3M-Q9XA</span></span>
+    </div>
+    <figcaption id="preview-caption" class="visually-hidden">Example learner record: Ada has achieved 5 of 7 milestones, has 92% attendance, and her next Python session is on {{ preview.next }}.</figcaption>
+  </figure>
+</section>
+
+{# ---------- Audience switcher ---------- #}
+<section class="home-section" aria-labelledby="who-title">
+  <h2 id="who-title">Made for everyone around the learner</h2>
+  <div class="audience" data-tabs>
+    <div class="tab-list" role="tablist" aria-label="Who IconsTrail helps">
+      <button class="tab" role="tab" id="tab-org" aria-controls="panel-org" aria-selected="true">Organisers</button>
+      <button class="tab" role="tab" id="tab-staff" aria-controls="panel-staff" aria-selected="false" tabindex="-1">Staff and volunteers</button>
+      <button class="tab" role="tab" id="tab-family" aria-controls="panel-family" aria-selected="false" tabindex="-1">Families</button>
+    </div>
+
+    <div class="tab-panel" role="tabpanel" id="panel-org" aria-labelledby="tab-org" tabindex="0">
+      <div class="panel-grid">
+        <div>
+          <h3>See your impact, and prove it</h3>
+          <p>Every register and milestone feeds a live dashboard, so you always know how your programme is doing.</p>
+        </div>
+        <ul class="tick-list">
+          <li>Attendance, growth and returning learners month by month</li>
+          <li>Compare classes side by side, and filter to any you choose</li>
+          <li>Age band insights, with small groups protected in shared reports</li>
+          <li>Branded PDF reports for funders in one click</li>
+          <li>Your own wording: course, class, club, programme or workshop</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="tab-panel" role="tabpanel" id="panel-staff" aria-labelledby="tab-staff" tabindex="0" hidden>
+      <div class="panel-grid">
+        <div>
+          <h3>Less admin, more teaching</h3>
+          <p>Designed for busy session leaders on phones and tablets, with nothing to install.</p>
+        </div>
+        <ul class="tick-list">
+          <li>Tap to mark the register, or let learners check in with a QR code</li>
+          <li>Double check-ins prevented automatically</li>
+          <li>Tick off milestones as learners achieve them</li>
+          <li>Issue signed certificates with a verification code</li>
+          <li>Printable registers and learner lists</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="tab-panel" role="tabpanel" id="panel-family" aria-labelledby="tab-family" tabindex="0" hidden>
+      <div class="panel-grid">
+        <div>
+          <h3>Stay close to their journey</h3>
+          <p>When an organisation invites them, parents and carers get their own secure area for each child.</p>
+        </div>
+        <ul class="tick-list">
+          <li>Upcoming sessions, with one-tap "add to calendar"</li>
+          <li>Attendance and progress, milestone by milestone</li>
+          <li>Download certificates the moment they're issued</li>
+          <li>Emails about progress and any cancelled session</li>
+          <li>Switch easily between brothers and sisters</li>
+        </ul>
+      </div>
+    </div>
   </div>
 </section>
 
-<section class="steps" aria-labelledby="how-title">
-  <h2 id="how-title">How it works</h2>
-  <ol class="trail">
-    <li><span class="dot d1"></span><h3>Set up your group</h3><p>Add your tracks, learners and staff in minutes.</p></li>
-    <li><span class="dot d2"></span><h3>Check in with a QR code</h3><p>Learners scan at the door. No paper registers.</p></li>
-    <li><span class="dot d3"></span><h3>Share your impact</h3><p>Monthly charts and funder reports, ready to print.</p></li>
+{# ---------- How it works ---------- #}
+<section class="home-section" aria-labelledby="how-title">
+  <h2 id="how-title">From first sign up to first certificate</h2>
+  <ol class="trail trail-4">
+    <li><span class="dot d1"></span><h3>Create your organisation</h3><p>Sign up free and invite your team.</p></li>
+    <li><span class="dot d2"></span><h3>Add classes and learners</h3><p>Set milestones for each class and enrol your learners.</p></li>
+    <li><span class="dot d3"></span><h3>Run your sessions</h3><p>Take the register in seconds and tick off progress.</p></li>
+    <li><span class="dot d4"></span><h3>Celebrate and share</h3><p>Certificates for learners, reports for funders, updates for families.</p></li>
   </ol>
 </section>
 
-<section aria-labelledby="features-title">
-  <h2 id="features-title">Everything your group needs</h2>
-  <ul class="features">
+{# ---------- Features ---------- #}
+<section class="home-section" aria-labelledby="features-title">
+  <h2 id="features-title">Everything in one place</h2>
+  <ul class="features features-4">
     <li>
       <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM18 18h3v3h-3z"/></svg>
-      <h3>QR attendance</h3><p>Open a session and learners check themselves in from any phone.</p>
+      <h3>Attendance your way</h3><p>Staff marking for everyone, plus QR self check-in for those with phones.</p>
     </li>
     <li>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/></svg>
-      <h3>Progress milestones</h3><p>Set milestones for each track and mark them off as learners grow.</p>
+      <h3>Progress milestones</h3><p>Clear steps for every class, with each learner's trail at a glance.</p>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="1.5"/><circle cx="12" cy="15" r="3"/><path d="M10 17.5V21l2-1 2 1v-3.5"/></svg>
+      <h3>Verifiable certificates</h3><p>Signed, with your logo and a QR code anyone can check online. <a href="/verify">Check a certificate</a></p>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="7" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M2 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M14.5 15.2c.8-.5 1.6-.7 2.5-.7 2.5 0 4.5 2 4.5 4.5"/></svg>
+      <h3>Family area</h3><p>Optional, consent-based access for parents and carers.</p>
     </li>
     <li>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h16"/><path d="M7 16V11M12 16V6M17 16v-3"/></svg>
-      <h3>Impact dashboard</h3><p>See attendance and progress month by month for any date range.</p>
+      <h3>Impact dashboard</h3><p>Interactive charts, class comparisons and filters for any period.</p>
     </li>
     <li>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4M10 12h5M10 16h5"/></svg>
-      <h3>Funder reports</h3><p>Download a branded PDF report with charts in one click.</p>
+      <h3>Funder reports</h3><p>A branded PDF with headline figures and definitions, ready to send.</p>
     </li>
     <li>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg>
-      <h3>Safe and private</h3><p>Each organisation's data is kept apart, with staff roles and permissions.</p>
+      <h3>Data security and privacy</h3><p>Encrypted connections, protected passwords, roles and a full record of changes.</p>
     </li>
     <li>
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="2"/><path d="M5 9h14M12 9v12M8 21l4-6 4 6"/></svg>
-      <h3>Accessible for all</h3><p>Built to WCAG 2.2 AA so staff, parents and learners can all use it.</p>
+      <h3>Accessible for all</h3><p>Keyboard, screen reader and phone friendly, built to WCAG 2.2 AA.</p>
     </li>
   </ul>
 </section>
 
-{% if not user %}
-<section class="cta-band" aria-labelledby="start-title">
-  <h2 id="start-title">Ready to start your trail?</h2>
-  <a class="btn btn-light" href="/signup">Create your organisation</a>
+{# ---------- Open source ---------- #}
+<section class="home-section open-source" aria-labelledby="oss-title">
+  <div>
+    <h2 id="oss-title">Open source, for everyone to use and benefit</h2>
+    <p>Use IconsTrail here for free, or run your own copy with the open source code. Everything you put in is yours, and it's never sold or used for advertising.</p>
+  </div>
+  <div class="oss-actions">
+    <a class="btn btn-ghost" href="/privacy">How we look after data</a>
+  </div>
 </section>
-{% endif %}
+
+{# ---------- Questions ---------- #}
+<section class="home-section" aria-labelledby="faq-title">
+  <h2 id="faq-title">Questions</h2>
+  <div class="faq">
+    <details>
+      <summary>Is IconsTrail really free?</summary>
+      <p>Yes. Creating an organisation and using every feature is free, and the code is open source.</p>
+    </details>
+    <details>
+      <summary>Who can see learners' records?</summary>
+      <p>Only your own staff, with roles you control, and, if you choose to use the family area, a learner's own connected parents or carers after they've given consent. See the <a href="/privacy">privacy notice</a>.</p>
+    </details>
+    <details>
+      <summary>Do learners need a phone?</summary>
+      <p>No. Staff can mark the whole register in a few taps. QR check-in is an extra for learners who have phones.</p>
+    </details>
+    <details>
+      <summary>Is it only for children?</summary>
+      <p>No. IconsTrail works just as well for adult learners, from digital skills and ESOL to evening classes. The family area is optional, so you only use it where parents or carers are involved.</p>
+    </details>
+    <details>
+      <summary>How does someone check a certificate?</summary>
+      <p>Every certificate has a code and a QR code. Scan it, or enter the code on the <a href="/verify">certificate check page</a>, to see who it was issued to, by which organisation, and whether it is still valid.</p>
+    </details>
+    <details>
+      <summary>Can parents see how their child is doing?</summary>
+      <p>Yes, if your organisation turns on the family area. You decide what families see: attendance, progress and certificates.</p>
+    </details>
+    <details>
+      <summary>Will it work for a school or a different kind of group?</summary>
+      <p>Yes. Choose your own wording (course, class, club, programme or workshop), and set up classes and milestones to match how you work.</p>
+    </details>
+    <details>
+      <summary>How do we get help?</summary>
+      <p>{% if contact_email %}Email <a href="mailto:{{ contact_email }}">{{ contact_email }}</a> and we'll get back to you.{% else %}Contact whoever runs this copy of IconsTrail.{% endif %}</p>
+    </details>
+  </div>
+</section>
+
+{# ---------- Closing band ---------- #}
+<section class="cta-band" aria-labelledby="start-title">
+  <div>
+    <h2 id="start-title">Ready to start your trail?</h2>
+    {% if contact_email %}<p class="cta-band-sub">Questions first? Email <a href="mailto:{{ contact_email }}">{{ contact_email }}</a></p>{% endif %}
+  </div>
+  {% if user %}
+    <a class="btn btn-light btn-large" href="/app">Go to your workspace</a>
+  {% else %}
+    <a class="btn btn-light btn-large" href="/signup">Create your organisation</a>
+  {% endif %}
+</section>
 {% endblock %}

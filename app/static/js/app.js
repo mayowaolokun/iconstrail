@@ -57,4 +57,27 @@
     });
     update();
   });
+
+  // ---------- Tabs (WAI-ARIA pattern: arrow keys, Home and End move between tabs) ----------
+  document.querySelectorAll("[data-tabs]").forEach((group) => {
+    const tabs = [...group.querySelectorAll('[role="tab"]')];
+    const select = (tab, focus = true) => {
+      tabs.forEach((t) => {
+        const on = t === tab;
+        t.setAttribute("aria-selected", on ? "true" : "false");
+        t.tabIndex = on ? 0 : -1;
+        document.getElementById(t.getAttribute("aria-controls")).hidden = !on;
+      });
+      if (focus) tab.focus();
+    };
+    tabs.forEach((tab, i) => {
+      tab.addEventListener("click", () => select(tab, false));
+      tab.addEventListener("keydown", (event) => {
+        const moves = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 };
+        if (!(event.key in moves)) return;
+        event.preventDefault();
+        select(tabs[(moves[event.key] + tabs.length) % tabs.length]);
+      });
+    });
+  });
 })();

@@ -7,8 +7,8 @@
   <meta name="theme-color" content="#12854F">
   <title>Check in{% if s %} · {{ s.title }}{% endif %} · IconsTrail</title>
   <link rel="icon" href="{{ url_for('static', path='brand/favicon.ico') }}" sizes="any">
-  <link rel="stylesheet" href="{{ url_for('static', path='brand/brand.css') }}">
-  <link rel="stylesheet" href="{{ url_for('static', path='css/app.css') }}">
+  <link rel="stylesheet" href="{{ asset('brand/brand.css') }}">
+  <link rel="stylesheet" href="{{ asset('css/app.css') }}">
 </head>
 <body class="checkin-body">
   <header class="checkin-top">
@@ -102,4 +102,4 @@
     })();
   </script>
 </body>
-</html>
+</html>

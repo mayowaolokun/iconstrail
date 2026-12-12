@@ -82,7 +82,7 @@
     {{ kpi("Active learners", k.active_learners, changes.active_learners, hint="Attended at least one session") }}
     {{ kpi("Sessions held", k.sessions_held, hint="Cancelled sessions excluded") }}
     {{ kpi("Check-ins", k.check_ins, changes.check_ins, hint="Present plus late") }}
-    {{ kpi("Attendance rate", k.attendance_rate, changes.attendance_rate, "%", hint="Of the marks taken") }}
+    {{ kpi("Attendance rate", k.attendance_rate, changes.attendance_rate, "%", hint="Authorised absences not counted") }}
     {{ kpi("New enrolments" if chosen else "New learners", k.new_learners, changes.new_learners) }}
     {{ kpi("Milestones achieved", k.milestones, changes.milestones) }}
     {{ kpi(W.Courses ~ " completed", k.completed, hint=k.certificates ~ (" certificate issued" if k.certificates == 1 else " certificates issued")) }}
@@ -169,28 +169,47 @@
       <li class="chip-present"><strong>{{ k.present }}</strong> present</li>
       <li class="chip-late"><strong>{{ k.late }}</strong> late</li>
       <li class="chip-absent"><strong>{{ k.absent }}</strong> absent</li>
+      <li class="chip-authorised"><strong>{{ k.authorised }}</strong> authorised absence</li>
     </ul>
-    <p class="small">The attendance rate counts present and late as attended. Learners with no mark aren't counted, so complete each register for the most accurate rate.</p>
+    <p class="small">The attendance rate counts present and late as attended. Authorised absences and learners with no mark are left out, so complete each register for the most accurate rate.</p>
   </section>
 </div>
 {% endif %}
 
 {% if data.courses|length > 1 %}
-<section class="panel chart-panel" aria-labelledby="compare-title">
-  <h2 id="compare-title">Compare {{ W.courses }}</h2>
-  <div class="compare-controls no-print">
-    <div class="field">
-      <label for="compare-metric">Measure</label>
-      <select id="compare-metric">
-        {% for key, label in compare_metrics.items() %}<option value="{{ key }}">{{ label }}</option>{% endfor %}
+<section class="panel chart-panel compare-panel" aria-labelledby="compare-title">
+  <div class="panel-head">
+    <h2 id="compare-title">Compare {{ W.courses }}</h2>
+    <p class="small">{{ data.courses|length }} {{ W.courses }} · {{ start.strftime("%d %b") }} to {{ end.strftime("%d %b %Y") }}</p>
+  </div>
+  <p class="small no-print">Showing the {{ W.courses }} in your filter. Change the {{ W.courses }} at the top of the page to compare others.</p>
+
+  <div class="compare-controls no-print" data-compare hidden>
+    <fieldset class="measure-group">
+      <legend>Measure</legend>
+      <div class="measure-options">
+        {% for key, label in compare_metrics.items() %}
+        <label class="measure-option">
+          <input type="radio" name="compare-metric" value="{{ key }}" {% if loop.first %}checked{% endif %}>
+          <span>{{ label }}</span>
+        </label>
+        {% endfor %}
+      </div>
+    </fieldset>
+    <div class="field compare-order">
+      <label for="compare-order">Order</label>
+      <select id="compare-order">
+        <option value="high">Highest first</option>
+        <option value="low">Lowest first</option>
+        <option value="name">A to Z</option>
       </select>
     </div>
   </div>
+
+  <p class="compare-note" id="compare-note" hidden></p>
+  <ol class="rank-list" id="compare-list" aria-describedby="compare-note" hidden></ol>
   <p class="small" id="compare-summary" aria-live="polite"></p>
-  <div class="chart-box" style="height: {{ [data.courses|length * 44 + 60, 200]|max }}px">
-    <canvas id="chart-compare" role="img" aria-label="Bar chart comparing {{ W.courses }}. The table below has every figure."></canvas>
-  </div>
-  <p class="small">Every figure is in the {{ W.courses }} table below.</p>
+  <p class="small">Every figure for every {{ W.course }} is in the table below.</p>
 </section>
 {% endif %}
 
@@ -235,7 +254,7 @@
 </section>
 
 <script type="application/json" id="dash-data">{{ chart_data | tojson }}</script>
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="{{ asset('vendor/chart-4.4.1.umd.min.js') }}"></script>
 <script>
   (() => {
     // Show the date pickers only for a custom range
@@ -245,7 +264,7 @@
     preset.addEventListener("change", showDates);
     showDates();
 
-    if (!window.Chart) return;  // the tables still show every figure if the CDN can't be reached
+    if (!window.Chart) return;  // the tables still show every figure if the chart script can't load
     const d = JSON.parse(document.getElementById("dash-data").textContent);
     const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -314,41 +333,49 @@
       options: { indexAxis: "y", plugins: { legend: { display: false } }, scales: { x: intAxis } },
     }));
 
-    // Compare courses: one measure at a time, highest first, with a written summary for screen readers
-    const metricSelect = document.getElementById("compare-metric");
-    if (metricSelect && el("chart-compare")) {
-      const compareChart = new Chart(el("chart-compare"), {
-        type: "bar",
-        data: { labels: [], datasets: [{ label: "", data: [], backgroundColor: JADE, borderRadius: 4 }] },
-        options: { indexAxis: "y", plugins: { legend: { display: false } }, scales: { x: intAxis } },
-      });
-      charts.push(compareChart);
+    // Compare courses: one measure at a time, as a ranked list with the value on every row
+    const box = document.querySelector("[data-compare]");
+    const list = el("compare-list");
+    if (box && list && d.compare.names.length) {
+      box.hidden = false; list.hidden = false;
+      const note = el("compare-note"); note.hidden = false;
+      const order = el("compare-order");
+      const escape = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
       const draw = () => {
-        const key = metricSelect.value;
-        const label = metricSelect.options[metricSelect.selectedIndex].text;
+        const picked = box.querySelector('input[name="compare-metric"]:checked');
+        const key = picked.value;
+        const label = picked.nextElementSibling.textContent.trim();
         const isPct = key === "attendance_rate";
-        const rows = d.compare.names.map((name, i) => [name, d.compare.metrics[key][i]])
-          .sort((a, b) => (b[1] ?? -1) - (a[1] ?? -1));
-        compareChart.data.labels = rows.map((r) => r[0]);
-        compareChart.data.datasets[0].data = rows.map((r) => r[1]);
-        compareChart.data.datasets[0].label = label;
-        compareChart.options.scales.x = isPct ? pctAxis : intAxis;
-        compareChart.update();
-        const top = rows.find((r) => r[1] !== null);
         const unit = isPct ? "%" : "";
+        let rows = d.compare.names.map((name, i) => ({ name, id: d.compare.ids[i], value: d.compare.metrics[key][i] }));
+        if (order.value === "name") rows.sort((a, b) => a.name.localeCompare(b.name));
+        else rows.sort((a, b) => (order.value === "low" ? 1 : -1) * ((a.value ?? -1) - (b.value ?? -1)) || a.name.localeCompare(b.name));
+        const values = rows.map((r) => r.value).filter((v) => v !== null);
+        const top = isPct ? 100 : Math.max(1, ...values);
+        const best = values.length ? Math.max(...values) : null;
+        list.innerHTML = rows.map((r, i) => {
+          const width = r.value === null ? 0 : Math.round((r.value / top) * 100);
+          const shown = r.value === null ? "No marks yet" : `${r.value}${unit}`;
+          const lead = r.value !== null && r.value === best && values.length > 1 && new Set(values).size > 1;
+          return `<li class="rank-row${lead ? " is-best" : ""}">
+            <span class="rank-num" aria-hidden="true">${i + 1}</span>
+            <a class="rank-name" href="/app/courses/${r.id}">${escape(r.name)}</a>
+            <span class="rank-bar" aria-hidden="true"><span style="width:${width}%"></span></span>
+            <span class="rank-value">${shown}${lead ? '<span class="visually-hidden"> (highest)</span>' : ""}</span>
+          </li>`;
+        }).join("");
+        note.textContent = `${label}: ${d.compare.notes[key]}`;
         let text = `${label}: no figures yet in this period.`;
-        if (top) {
-          const tied = rows.filter((r) => r[1] === top[1]);
-          const low = rows.filter((r) => r[1] !== null).at(-1);
-          text = tied.length === rows.length
-            ? `${label}: all ${rows.length} are level at ${top[1]}${unit}.`
-            : tied.length > 1
-              ? `${label}: ${tied.map((r) => r[0]).join(" and ")} share the highest (${top[1]}${unit}); lowest is ${low[0]} (${low[1]}${unit}).`
-              : `${label}: highest is ${top[0]} (${top[1]}${unit}); lowest is ${low[0]} (${low[1]}${unit}).`;
+        if (values.length) {
+          const avg = Math.round(values.reduce((a, b) => a + b, 0) / values.length * 10) / 10;
+          const hi = rows.filter((r) => r.value === best).map((r) => r.name);
+          text = new Set(values).size === 1
+            ? `${label}: all ${values.length} are level at ${best}${unit}.`
+            : `${label}: highest is ${hi.join(" and ")} (${best}${unit}). Average: ${avg}${unit}.`;
         }
-        document.getElementById("compare-summary").textContent = text;
+        el("compare-summary").textContent = text;
       };
-      metricSelect.addEventListener("change", draw);
+      box.addEventListener("change", draw);
       draw();
     }
 
@@ -357,4 +384,4 @@
     window.addEventListener("afterprint", () => charts.forEach((c) => c.resize()));
   })();
 </script>
-{% endblock %}
+{% endblock %}

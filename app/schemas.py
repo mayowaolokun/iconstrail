@@ -185,7 +185,7 @@ class SessionOut(BaseModel):
 
 # ---------- Attendance and check-in ----------
 
-AttendanceStatus = Literal["present", "late", "absent"]
+AttendanceStatus = Literal["present", "late", "authorised", "absent"]
 
 
 class CheckInOpenOut(BaseModel):

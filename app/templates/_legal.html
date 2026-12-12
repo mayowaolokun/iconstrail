@@ -1,0 +1,11 @@
+{# Shared parts of the privacy notice, terms and accessibility statement #}
+{% macro operator() %}{{ operator_name or "the IconsTrail project" }}{% endmacro %}
+{% macro contact() %}{% if contact_email %}<a href="mailto:{{ contact_email }}">{{ contact_email }}</a>{% else %}the contact address given by whoever runs this copy of IconsTrail{% endif %}{% endmacro %}
+{% macro setup_warning() %}
+{% if not contact_email %}
+<div class="notice" role="note">
+  <p><strong>Set-up needed:</strong> this copy of IconsTrail hasn't been given a contact email (the <code>CONTACT_EMAIL</code> setting),
+    so people can't reach whoever runs it about their data.</p>
+</div>
+{% endif %}
+{% endmacro %}

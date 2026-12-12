@@ -97,3 +97,35 @@
   </details>
 </div>
 {% endmacro %}
+
+
+{# Pick one, several or all of a fixed set of options, such as age bands. Same look and
+   behaviour as the course picker; ticking none or all means no filter. #}
+{% macro tick_picker(name, label, options, chosen, all_label, id) %}
+<div class="field course-picker" data-course-picker data-all-label="{{ all_label }}">
+  <span class="field-label" id="{{ id }}-label">{{ label }}</span>
+  <details class="picker" id="{{ id }}">
+    <summary aria-describedby="{{ id }}-label">
+      <span class="picker-summary" data-picker-summary>
+        {% if not chosen %}{{ all_label }}{% elif chosen|length == 1 %}{{ options[chosen[0]] }}{% else %}{{ chosen|length }} selected{% endif %}
+      </span>
+    </summary>
+    <fieldset class="picker-panel">
+      <legend class="visually-hidden">Choose which to include: {{ label|lower }}</legend>
+      <div class="picker-tools" data-picker-tools hidden>
+        <button type="button" class="link-button" data-picker="all">Select all</button>
+        <button type="button" class="link-button" data-picker="none">Clear</button>
+      </div>
+      <div class="picker-options">
+        {% for value, text in options.items() %}
+        <label class="check picker-option">
+          <input type="checkbox" name="{{ name }}" value="{{ value }}" {% if value in chosen %}checked{% endif %}>
+          <span>{{ text }}</span>
+        </label>
+        {% endfor %}
+      </div>
+      <p class="hint">Tick none, or all, to include everyone.</p>
+    </fieldset>
+  </details>
+</div>
+{% endmacro %}

@@ -8,6 +8,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.activity import log_family
+from app.attendance import STATUSES
 from app.config import settings
 from app.csrf import check_csrf
 from app.database import get_db
@@ -43,7 +44,7 @@ router = APIRouter(prefix="/family", include_in_schema=False)
 RESET_MAX_AGE = 60 * 60  # 1 hour, in seconds
 reset_serializer = URLSafeTimedSerializer(settings.secret_key, salt="family-password-reset")
 ATTENDANCE_SHOWN = 20     # latest register marks shown to families
-MARK_LABELS = {"present": "Present", "late": "Late", "absent": "Absent"}
+MARK_LABELS = STATUSES
 
 
 # ---------- Helpers ----------
